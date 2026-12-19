@@ -8,6 +8,8 @@ Importiere eine CSV-Datei in ein eigenes Blatt oder bearbeite einzelne Zellen. D
 
 Die aktiven Zellformate sind als gedrückte Schaltflächen erkennbar. Die Tastaturprüfung kontrolliert das Ein- und Ausschalten.
 
+Der Link enthält die Arbeitsmappe. Nach einer Bestätigung wird sie geprüft und gespeichert. Ein Abbruch erhält die vorhandene Arbeitsmappe.
+
 ## Lokal öffnen
 
 Die Datei `index.html` herunterladen und direkt in einem aktuellen Browser öffnen. Für den Start wird kein Server benötigt. Die Browserdaten hängen vom Profil und vom Speicherort ab. Dateistart und Website können getrennte Bestände haben. Vor einem Browserwechsel wichtige Daten separat sichern.

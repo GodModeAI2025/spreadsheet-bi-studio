@@ -239,6 +239,34 @@ async function main(engine){
  }
 
  // Testdoubles for both storage backends, scoped to this temporary page.
+ const linkSource=await page()
+ await linkSource.fill('#workbookTitle','Linkprobe')
+ await linkSource.waitForTimeout(500)
+ await linkSource.click('#btnCollab');await linkSource.click('#btnShareHash')
+ await linkSource.waitForFunction(()=>document.querySelector('#shareHashOut').value.includes('#snap='))
+ const sharedLink=await linkSource.inputValue('#shareHashOut')
+ assert.ok(sharedLink.startsWith(url+'#snap='))
+ await linkSource.context().close()
+ for(const withData of [true,false]){
+  const target=await page()
+  if(withData){
+   await target.fill('#workbookTitle','Vorher')
+   await target.waitForTimeout(500)
+   await target.goto(url+'?open=1'+sharedLink.slice(url.length))
+   await target.waitForTimeout(400)
+   assert.equal(await target.evaluate(()=>testApi.book.title==='Linkprobe'),false)
+  }
+  target.removeAllListeners('dialog');target.on('dialog',d=>d.accept())
+  await target.goto(url+'?open=2'+sharedLink.slice(url.length))
+  const transferred=t=>t.waitForFunction(()=>!location.hash&&testApi.book.title==='Linkprobe')
+  await transferred(target);await target.reload();await transferred(target)
+  const other=await page('',target.context());await transferred(other)
+  const backup=other.waitForEvent('download')
+  await other.locator('#btnExportJson').evaluate(b=>b.click())
+  const content=fs.readFileSync(await (await backup).path(),'utf8')
+  assert.match(content,/Linkprobe/)
+  await target.context().close()
+ }
  const denied=await page()
  await denied.evaluate(async()=>{
    const fail=()=>{throw new DOMException('Test','QuotaExceededError')}

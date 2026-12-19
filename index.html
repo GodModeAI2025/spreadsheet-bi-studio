@@ -492,7 +492,7 @@
         <h3>3. Snapshot-Link teilen (URL-Hash + Gzip)</h3>
         <p>Komprimiert die gesamte Arbeitsmappe lokal per <code>CompressionStream</code> direkt in den URL-Hash.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button id="btnShareHash" class="btn primary sm">Snapshot-Link erzeugen &amp; kopieren</button>
+          <button id="btnShareHash" class="btn primary sm">Link mit Kopie der Arbeitsmappe erstellen</button>
           <input id="shareHashOut" aria-label="Freigabelink" type="text" readonly style="flex:1;min-width:200px;padding:6px 10px;border:1px solid var(--edge);border-radius:8px;font-size:12px;font-family:var(--mono);">
         </div>
       </div>
@@ -1778,12 +1778,12 @@
           text = new TextDecoder().decode(bytes);
         }
         const parsed = JSON.parse(text);
-        if (parsed && Array.isArray(parsed.sheets)) {
-          if(!confirm("Geteilte Arbeitsmappe öffnen? Ungesicherte Änderungen vorher exportieren."))return false;workbook = parsed;
-          history.replaceState(null, "", location.pathname + location.search);
-          toast("Snapshot aus URL-Link geladen.");
-          return true;
-        }
+        if(!Array.isArray(parsed.sheets)||!parsed.sheets.length||parsed.sheets.some(x=>!x?.cells||typeof x.id!=="string"||typeof x.name!=="string"||!Number.isInteger(x.rows)||!Number.isInteger(x.cols)||x.rows<1||x.cols<1||x.rows*x.cols>300000))throw Error("Ungültiges Format");
+        if(!confirm("Geteilte Arbeitsmappe lokal speichern und die aktuelle Mappe ersetzen? Vorher bei Bedarf ein JSON-Backup sichern."))return false;
+        if(!await saveToStorage(parsed))return false;
+        workbook=parsed;
+        history.replaceState(null,"",location.href.split("#")[0]);
+        toast("Arbeitsmappe lokal gespeichert.");return true;
       } catch {}
       return false;
     }
@@ -2082,7 +2082,7 @@
     }
     $("#btnShareHash").onclick = async () => {
       const hash = await encodeHashSnapshot(workbook);
-      const url = location.origin + location.pathname + hash;
+      const url = location.href.split("#")[0] + hash;
       $("#shareHashOut").value = url;
       try { await navigator.clipboard.writeText(url); toast("Snapshot-Link kopiert!"); } catch { toast("Link erzeugt."); }
     };

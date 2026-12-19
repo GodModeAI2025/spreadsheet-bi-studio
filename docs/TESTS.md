@@ -57,3 +57,9 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Die aktiven Zellformate sind als gedrückte Schaltflächen erkennbar. Die Tastaturprüfung kontrolliert das Ein- und Ausschalten.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Bestätigte Arbeitsmappen aus Links lokal speichern
+
+Der Link enthält die Arbeitsmappe. Nach einer Bestätigung wird sie geprüft und gespeichert. Ein Abbruch erhält die vorhandene Arbeitsmappe.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
