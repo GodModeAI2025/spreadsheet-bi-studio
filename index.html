@@ -568,34 +568,58 @@
         req.onerror = () => reject(req.error);
       });
     }
-    async function saveToStorage(data) {
-      try {
-        const db = await openDb();
-        await new Promise((res, rej) => {
-          const tx = db.transaction(STORE_NAME, "readwrite");
-          tx.objectStore(STORE_NAME).put({ key: "current", data });
-          tx.oncomplete = res; tx.onerror = () => rej(tx.error);
-        });
-      } catch {
-        try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch {}
+    let writeFailed=false;
+    function writeResult(ok){
+      writeFailed=!ok;
+      let el=document.getElementById("writeProblem");
+      if(ok){el?.remove();return true}
+      const status=document.getElementById("saveStatus");
+      if(status){status.className="pill";status.textContent="Nicht gespeichert"}
+      if(!el){
+        el=document.createElement("div");el.id="writeProblem";el.setAttribute("role","alert");
+        el.style.cssText="padding:10px 16px;background:#711c3b;color:white;overflow-wrap:anywhere";
+        el.textContent="Speichern fehlgeschlagen. Diesen Tab offen lassen und die Daten vor dem Schließen sichern.";
+        document.body.prepend(el)
       }
+      return false
     }
-    async function loadFromStorage() {
-      try {
-        const db = await openDb();
-        const rec = await new Promise((res, rej) => {
-          const tx = db.transaction(STORE_NAME, "readonly");
-          const req = tx.objectStore(STORE_NAME).get("current");
-          req.onsuccess = () => res(req.result);
-          req.onerror = () => rej(req.error);
+    window.addEventListener("beforeunload",e=>{if(writeFailed){e.preventDefault();e.returnValue=""}});
+    async function saveToStorage(data){
+      const backup=LS_KEY,recovery=backup+":recovery";
+      let db,old;
+      try{old=localStorage.getItem(recovery)}catch{}
+      try{
+        db=await openDb();
+        await new Promise((resolve,reject)=>{
+          const tx=db.transaction(STORE_NAME,"readwrite");
+          tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
+          tx.objectStore(STORE_NAME).put({key:"current",data})
         });
-        if (rec && rec.data) return rec.data;
-      } catch {}
-      try {
-        const raw = localStorage.getItem(LS_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch {}
-      return null;
+        try{if(old&&localStorage.getItem(recovery)===old)localStorage.removeItem(recovery)}catch{}
+        return writeResult(true)
+      }catch{
+        try{
+          localStorage.setItem(recovery,JSON.stringify(data));
+          return writeResult(true)
+        }catch{return writeResult(false)}
+      }finally{db?.close()}
+    }
+    async function loadFromStorage(){
+      const backup=LS_KEY;
+      try{
+        const pending=localStorage.getItem(backup+":recovery");
+        if(pending!==null)return JSON.parse(pending)
+      }catch{}
+      let db;
+      try{
+        db=await openDb();
+        const value=await new Promise((resolve,reject)=>{
+          const r=db.transaction(STORE_NAME,"readonly").objectStore(STORE_NAME).get("current");
+          r.onsuccess=()=>resolve(r.result?.data);r.onerror=()=>reject(r.error)
+        });
+        if(value!=null)return value
+      }catch{}finally{db?.close()}
+      try{return JSON.parse(localStorage.getItem(backup))}catch{return null}
     }
 
     /* ===== Sample Data ===== */
@@ -985,7 +1009,7 @@
       pill.innerHTML = '<span class="dot"></span>Speichere...';
       clearTimeout(saveTimer);
       saveTimer = setTimeout(async () => {
-        await saveToStorage(workbook);
+        if(!await saveToStorage(workbook))return;
         pill.className = "pill ok";
         pill.innerHTML = '<span class="dot"></span>Lokal gespeichert';
       }, 220);
@@ -1799,8 +1823,11 @@
       const f = e.target.files[0]; if (!f) return;
       try {
         const parsed = JSON.parse(await f.text());
-        if (!Array.isArray(parsed.sheets)) throw new Error("Ungültiges Format");
-        pushUndo(); workbook = parsed; markDirty(); renderAll();
+        if(!Array.isArray(parsed.sheets)||!parsed.sheets.length||parsed.sheets.some(x=>!x?.cells||typeof x.id!=="string"||typeof x.name!=="string"||!Number.isInteger(x.rows)||!Number.isInteger(x.cols)||x.rows<1||x.cols<1||x.rows*x.cols>300000))throw Error("Ungültiges Format");
+        if(!confirm("Aktuelle Arbeitsmappe vollständig ersetzen?"))return;
+        const previous=workbook;pushUndo();
+        try{workbook=parsed;renderAll()}catch(error){workbook=previous;renderAll();throw error}
+        markDirty();
         toast("JSON-Projekt geladen."); $("#dataDialog").close();
       } catch (err) { toast("Import-Fehler: " + err.message); }
       e.target.value = "";
@@ -1817,6 +1844,7 @@
       e.target.value = "";
     };
     $("#btnResetSample").onclick = () => {
+      if(!confirm("Arbeitsmappe durch Beispiel ersetzen?"))return;
       pushUndo(); workbook = createSampleWorkbook(); markDirty(); renderAll();
       toast("Beispieldaten wiederhergestellt."); $("#dataDialog").close();
     };
