@@ -762,7 +762,7 @@
         visiting.add(full);
         try {
           const tokens = tokenize(raw.slice(1));
-          let pos = 0;
+          let pos = 0, skip = false;
           const peek = () => tokens[pos];
           const next = () => tokens[pos++];
 
@@ -827,6 +827,7 @@
             while (peek() && peek().t === "OP" && (peek().v === "*" || peek().v === "/")) {
               const op = next().v;
               const right = parseUnary();
+              if(skip)continue;
               if (op === "/") {
                 const denom = toNum(right);
                 if (denom === 0) throw new Error("#DIV/0!");
@@ -852,8 +853,8 @@
             if (peek() && peek().t === "OP" && peek().v === ")") return args;
             while (true) {
               if (peek() && peek().t === "ID" && tokens[pos + 1] && tokens[pos + 1].v === ":" && tokens[pos + 2] && tokens[pos + 2].t === "ID") {
-                const start=next(),a=start.v;next();const end=next(),b=end.v;if(end.sheet&&resolve(end)!==resolve(start))throw Error("#REF!");
-                args.push({ isRange: true, values: expandRange(a,b,resolve(start)) });
+                const start=next(),a=start.v;next();const end=next(),b=end.v;if(skip){args.push({isRange:true,values:[]})}else {if(end.sheet&&resolve(end)!==resolve(start))throw Error("#REF!");
+                args.push({ isRange: true, values: expandRange(a,b,resolve(start)) });}
               } else {
                 args.push({ isRange: false, value: parseComparison() });
               }
@@ -890,9 +891,22 @@
               const name = next().v;
               if (peek() && peek().t === "OP" && peek().v === "(") {
                 next();
+                // Both branches must parse, but only the selected branch reads cells.
+                if(name==="IF"||name==="WENN"){
+                  const outer=skip,condition=!!parseComparison();
+                  const separator=()=>peek()?.t==="OP"&&[",",";"].includes(peek().v);
+                  if(!separator())throw Error("#FEHLER!");
+                  next();skip=outer||!condition;
+                  const yes=parseComparison();let no=false;
+                  if(separator()){next();skip=outer||condition;no=parseComparison()}
+                  skip=outer;
+                  if(next()?.v!==")")throw Error("#KLAMMER!");
+                  return condition?yes:no
+                }
                 const args = parseArgList();
                 if (!peek() || peek().v !== ")") throw new Error("#KLAMMER!");
                 next();
+                if(skip)return 0;
                 const nums = flattenNums(args);
                 if (name === "SUM" || name === "SUMME") return nums.reduce((a, b) => a + b, 0);
                 if (name === "AVG" || name === "AVERAGE" || name === "MITTELWERT") return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0;
@@ -905,12 +919,9 @@
                   const f = Math.pow(10, d);
                   return Math.sign(val)*Math.round(Math.abs(val)*f+1e-10)/f;
                 }
-                if (name === "IF" || name === "WENN") {
-                  const cond = args[0] ? args[0].value : false;
-                  return cond ? (args[1] ? args[1].value : true) : (args[2] ? args[2].value : false);
-                }
                 throw new Error("#NAME?");
               }
+              if(skip)return 0;
               if (parseRef(name)) {
                 const ev = evaluateSheet(resolve(tok),context).evalCell(name);
                 if (ev.error) throw new Error(ev.error);
@@ -1002,7 +1013,7 @@
         btn.onclick = () => { workbook.activeSheetId = sh.id; selected = { row: 0, col: 0 }; renderAll(); };
         btn.ondblclick = () => {
           const next = prompt("Arbeitsblatt umbenennen:", sh.name);
-          if (next && next.trim()) { pushUndo(); sh.name = next.trim(); markDirty(); renderAll(); }
+          if(next?.trim())renameSheet(sh,next.trim());
         };
         host.appendChild(btn);
       });
@@ -1379,9 +1390,35 @@
     }
 
     /* ===== CSV Import / Export ===== */
+    function renameSheet(sheet,name){
+      name=name.trim();
+      if(!name||workbook.sheets.some(x=>x!==sheet&&x.name.toLowerCase()===name.toLowerCase()))return toast("Blattname leer oder bereits vergeben");
+      if(sheet.name===name)return;
+      pushUndo();
+      const quote="'"+name.replaceAll("'","''")+"'!";
+      const stamp=Date.now();
+      for(const sh of workbook.sheets){
+        for(const [addr,c] of Object.entries(sh.cells)){
+          if(typeof c.raw!=="string"||!c.raw.trim().startsWith("="))continue;
+          const rewritten=c.raw.replace(/"(?:[^"]|"")*"|(?:'((?:[^']|'')+)'|([A-Za-z_]\w*))!(?=\$?[A-Za-z]+\$?\d+)/g,(token,q,id)=>{
+            const old=q?.replaceAll("''","'")||id;
+            return old?.toLowerCase()===sheet.name.toLowerCase()?quote:token
+          });
+          if(c.raw!==rewritten){c.raw=rewritten;(sh.edits??={})[addr]=[stamp,NODE_ID];sh.updatedAt=stamp}
+        }
+      }
+      sheet.name=name;sheet.renamed=[stamp,NODE_ID];markDirty();renderAll()
+    }
     function parseCsvText(text) {
-      text=text.replace(/^\uFEFF/,"");const firstLine = text.split(/\r?\n/)[0] || "";
-      const delim = (firstLine.match(/;/g) || []).length >= (firstLine.match(/,/g) || []).length ? ";" : ",";
+      text=text.replace(/^\uFEFF/,"");
+      let quoted=false,semis=0,commas=0;
+      for(const ch of text){
+        if(ch==='"')quoted=!quoted;
+        if(quoted)continue;
+        if(ch==="\n"||ch==="\r")break;
+        if(ch===";")semis++;if(ch===",")commas++
+      }
+      const delim=semis>=commas?";":",";
       const rows = [];
       let cur = [], field = "", inQ = false;
       for (let i = 0; i < text.length; i++) {
@@ -1404,8 +1441,9 @@
     function importCsvIntoNewSheet(name, text) {
       let rows;try{rows=parseCsvText(text)}catch(e){toast(e.message);return}
       if (!rows.length) { toast("CSV enthält keine Daten."); return; }
+      const maxCols=rows.reduce((m,r)=>Math.max(m,r.length),10);
+      if(maxCols*Math.max(rows.length,25)>300000)return toast("CSV zu groß. Bitte in kleinere Blätter aufteilen.");
       pushUndo();
-      const maxCols = Math.max(10, ...rows.map(r => r.length));
       const cells = {};
       rows.forEach((r, ri) => {
         r.forEach((val, ci) => {
@@ -1568,6 +1606,10 @@
           workbook.sheets.push(sh);
           merged++;
         }else{
+          const aName=local.renamed,bName=sh.renamed;
+          if(bName&&(!aName||bName[0]>aName[0]||bName[0]===aName[0]&&bName[1]>aName[1])){
+            local.name=sh.name;local.renamed=bName
+          }
           local.edits??={};
           for(const addr of new Set([...Object.keys(sh.cells),...Object.keys(sh.edits||{})])){
             if(!parseRef(addr))continue;

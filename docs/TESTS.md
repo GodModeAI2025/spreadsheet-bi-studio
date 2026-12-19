@@ -15,3 +15,9 @@
 Formeln unterstützen etwa SUM(Daten!A1:A3) und Blattnamen in einfachen Anführungszeichen. BI und Pivot teilen sich einen Textfilter. Beim Abgleich gilt für bearbeitete Zellen die jüngere Version, bei Gleichstand die Kennung der Gegenstelle.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Bedingungen, Blattumbenennungen und CSV-Felder prüfen
+
+IF und WENN berechnen nur den gewählten Zweig. Beim Umbenennen bleiben direkte Blattbezüge erhalten. Trennzeichen in einem zitierten CSV-Kopf zählen als Text.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
