@@ -2,10 +2,16 @@
 
 | ID | Prüfbereich | Vorgehen | Erwartetes Ergebnis | Status |
 |---|---|---|---|---|
-| T1 | Erststart & Beispieldaten | `index.html` im Browser öffnen | Zwei Arbeitsblätter (*Umsatz 2026*, *Kostenstellen*) mit berechneten Formeln werden sofort angezeigt | Verifiziert |
-| T2 | Formel-Engine | `=SUM(C2:C13)`, `=AVG(C2:C13)`, `=IF(C2>=50000,"Über Ziel","Im Plan")`, Zirkelbezug prüfen | Korrekte Zahlenwerte, Textausgaben und `#ZIRKEL!` bei Zirkelbezug | Verifiziert |
-| T3 | Multi-Sheet & Erweiterung | Neues Blatt anlegen, umbenennen, Spalten/Zeilen erweitern | Zustand bleibt nach Reload über IndexedDB erhalten | Verifiziert |
-| T4 | CSV Drag & Drop / Export | CSV mit `;` oder `,` auf Raster ziehen; CSV exportieren | Werte werden korrekt importiert bzw. als UTF-8 CSV heruntergeladen | Verifiziert |
-| T5 | BI-Dashboard & Pivot | Zwischen Balken-, Linien- und Donut-Chart wechseln; Pivot nach Segment gruppieren | SVG-Diagramme und Pivot-Summen aktualisieren sich verzögerungsfrei | Verifiziert |
-| T6 | Kollaboration | Zweiten Tab öffnen; URL-Hash-Link erzeugen; JSON-Merge testen | Änderungen synchronisieren sich live; Snapshot-Link lädt Stand | Verifiziert |
-| T7 | Sicherheit & Zero-CDN | Script-Syntax via `new Function` prüfen; HTML auf externe CDN-Links prüfen | 0 Syntaxfehler, 0 externe Skript-/Stylesheet-Links | Verifiziert |
+| T1 | Erststart & Beispieldaten | `index.html` im Browser öffnen | Zwei Arbeitsblätter (*Umsatz 2026*, *Kostenstellen*) mit berechneten Formeln werden sofort angezeigt | Manueller Prüffall |
+| T2 | Formel-Engine | `=SUM(C2:C13)`, `=AVG(C2:C13)`, `=IF(C2>=50000,"Über Ziel","Im Plan")`, Zirkelbezug prüfen | Korrekte Zahlenwerte, Textausgaben und `#ZIRKEL!` bei Zirkelbezug | Manueller Prüffall |
+| T3 | Multi-Sheet & Erweiterung | Neues Blatt anlegen, umbenennen, Spalten/Zeilen erweitern | Zustand bleibt nach Reload über IndexedDB erhalten | Manueller Prüffall |
+| T4 | CSV Drag & Drop / Export | CSV mit `;` oder `,` auf Raster ziehen; CSV exportieren | Werte werden korrekt importiert bzw. als UTF-8 CSV heruntergeladen | Manueller Prüffall |
+| T5 | BI-Dashboard & Pivot | Zwischen Balken-, Linien- und Donut-Chart wechseln; Pivot nach Segment gruppieren | SVG-Diagramme und Pivot-Summen aktualisieren sich verzögerungsfrei | Manueller Prüffall |
+| T6 | Kollaboration | Zweiten Tab öffnen; URL-Hash-Link erzeugen; JSON-Merge testen | Änderungen synchronisieren sich live; Snapshot-Link lädt Stand | Manueller Prüffall |
+| T7 | Sicherheit & Zero-CDN | Script-Syntax via `new Function` prüfen; HTML auf externe CDN-Links prüfen | 0 Syntaxfehler, 0 externe Skript-/Stylesheet-Links | Manueller Prüffall |
+
+## Blattbezüge, CSV und BI-Filter verbessern
+
+Formeln unterstützen etwa SUM(Daten!A1:A3) und Blattnamen in einfachen Anführungszeichen. BI und Pivot teilen sich einen Textfilter. Beim Abgleich gilt für bearbeitete Zellen die jüngere Version, bei Gleichstand die Kennung der Gegenstelle.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
