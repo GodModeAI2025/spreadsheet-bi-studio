@@ -101,6 +101,12 @@ async function main(engine){
  }
  await p.emulateMedia({colorScheme:'light'})
  const grid=await page()
+ for(const [id,name] of [['Bold','Fett'],['Currency','Euro'],['Percent','Prozent'],['Number','Zahl']]){
+   const fmt=grid.locator('#fmt'+id);assert.equal(await fmt.innerText(),name)
+   const prev=await fmt.getAttribute('aria-pressed')
+   await fmt.press('Enter');assert.notEqual(await fmt.getAttribute('aria-pressed'),prev)
+   await fmt.press('Enter');assert.equal(await fmt.getAttribute('aria-pressed'),prev)
+ }
  for(const width of [320,390,1360]){
   await grid.setViewportSize({width,height:800})
   const press=k=>grid.keyboard.press(k)
