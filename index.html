@@ -232,7 +232,65 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; animation: none !important; }
     }
-  </style>
+
+    [hidden]{display:none!important}
+    :root{--signal:#633bd3;--key:#5536c5;--onkey:white;--ring:#502bb1}
+    :focus-visible{outline:3px solid var(--ring)!important;outline-offset:3px}
+    :is(button,input,textarea,select){max-width:100%;min-width:0}
+    button{touch-action:manipulation;justify-content:center;overflow-wrap:anywhere;transition:background-color .14s,transform .15s}
+    button:active:not(:disabled){transform:scale(.97);filter:brightness(.91);transition:none}
+    button:disabled{cursor:default}
+    dialog{max-width:calc(100vw - 20px)!important;max-height:88dvh;overflow:auto;overscroll-behavior:contain;color:var(--ink);background:var(--surface)}
+    :is(.card,.stack,.brand,header>*,nav,.row>*,.api-grid>*,.doc-grid>*,.builder-grid>*,.slide-grid>*,.poll-grid>*,main,section,aside){min-width:0;overflow-wrap:anywhere}
+    .card,nav,.brand,canvas,audio,video{max-width:100%}
+    nav.tabs,nav.view-tabs{flex-wrap:wrap;max-width:100%}
+    nav button[aria-selected=true]{font-weight:700}
+    .stage-title{color:var(--key)!important}
+    .brand h1{letter-spacing:-.02em}
+    .field-item,.field-row,.cal-nav,.top-actions,.toolbar{flex-wrap:wrap}
+    @media screen and (max-width:980px){
+      header.topbar,body>header{position:relative!important;top:auto;padding:10px 12px}
+      main.wrap,body>main{padding:12px}
+      .card{padding:14px}
+      .doc-grid,.slide-grid,.api-grid,.builder-grid,.poll-grid{grid-template-columns:minmax(0,1fr)}
+      .row>*{min-width:min(100%,165px)!important}
+      .brand{flex-wrap:wrap}
+      nav.tabs,nav.view-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));width:100%}
+      nav.tabs button,nav.view-tabs button{white-space:normal;padding:6px;line-height:1.25}
+      #workbookTitle{width:min(100%,15rem)!important}
+      .card:has(table),.card:has(canvas),.card:has(.month-grid){overflow-x:auto}
+      .scale-row{grid-template-columns:repeat(5,minmax(0,1fr))}
+      .slide-form{grid-template-columns:minmax(0,1fr)}
+    }
+    @media (pointer:coarse),(max-width:600px){
+      button,select,input:not([type=checkbox],[type=radio],[type=hidden]){min-height:44px}
+      button{min-width:min(44px,100%)}
+      input,select,textarea{font-size:1rem}
+    }
+    @media screen and (prefers-color-scheme:dark){
+      :root{color-scheme:dark;--bg:#14131c;--surface:#201f2c;--ink:#f6f5ff;--sub:#c6c3d6;--edge:#535164;--brand:#cabaff;--accent:#cdbfff;--deep:#e7dfff;--pale:#383059;--key:#d0c0ff;--ring:#e8c9ff;--teal:#7ce6ce;--teal-bg:#133e38;--teal-pale:#133e38;--error:#ffa7be;--error-pale:#53213a;--error-bg:#53213a;--amber:#ffd993;--amber-bg:#493413;--warn:#ffd993;--warn-pale:#493413;--blue:#abd2ff;--blue-bg:#1a3459;--sky:#abd2ff;--sky-bg:#1a3459;--shadow:0 2px 6px #0002}
+      body>header,header.topbar,dialog,.card,.panel,nav.tabs button[aria-selected=true],nav.view-tabs button[aria-selected=true],.sidebar,th,td,.stage-col,.kanban-col,.cal-cell,.month-cell,.page,.editor,.day-cell,.lane,.col,.column,.doc-item,.table-wrap{background-color:var(--surface)}
+      :is(.btn-primary,.primary,.brand-icon,.logo,.btn.primary,button.primary,button.active,.btn-p,.active .badge){background:#6741cc!important;color:white!important}
+      input,textarea,select,[contenteditable=true]{background-color:var(--bg);color:var(--ink)}
+      ::placeholder{color:var(--sub)}
+      .btn-pale:hover,button:not(.btn-primary):not(.primary):hover{background:var(--pale);color:var(--deep)}
+      .toast,#toast{background:#39314f;color:white}
+      .slide-canvas,.din-page{color:#211f28}
+    }
+    .field-controls{flex-wrap:wrap;max-width:100%}
+    .field-item>*{min-width:0;max-width:100%}
+    @media screen and (prefers-color-scheme:dark){
+      .month-cell.other,.cal-cell.other,.k-col,table.sheet-grid th,table.sheet-grid th:first-child,table.sheet-grid td:first-child,.field-item.active .field-type-badge{background:var(--bg)!important}
+      .cal-cell.today,table.sheet-grid td.selected,.month-cell:hover,.week-slot:hover,tr:hover td{background:var(--pale)!important}
+      .month-cell.today .day-num,.btn.primary,.btn.active,#btnTimerSave{background:#5135ad!important;color:#fff}
+      #btnTimerSave{background:#14604f!important}
+      button.active small,button[aria-pressed=true] small{color:inherit!important}
+    }
+    @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}button:active{transform:none!important}}
+    @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){body>header,header.topbar,dialog{background:var(--surface)!important;backdrop-filter:none!important}dialog::backdrop{background:#15121f}}
+    @media (prefers-contrast:more){:root{--edge:currentColor;--sub:var(--ink)}button,input,textarea,select{border:1px solid currentColor!important}}
+    @media print{dialog{overflow:visible;max-height:none;max-width:none}}
+</style>
 </head>
 <body>
   <header class="topbar">
@@ -297,7 +355,7 @@
     <section id="view-bi" class="card hidden" aria-label="Self-Service BI-Dashboard">
       <div class="controls-row">
         <div class="field">
-          <label for="biSheet">Arbeitsblatt</label>
+          <label>Zeilenfilter für BI und Pivot<input id="biFilter" type="search"></label><label for="biSheet">Arbeitsblatt</label>
           <select id="biSheet"></select>
         </div>
         <div class="field">
@@ -335,7 +393,7 @@
     <section id="view-pivot" class="card hidden" aria-label="Pivot-Auswertung">
       <div class="controls-row">
         <div class="field">
-          <label for="pvSheet">Arbeitsblatt</label>
+          <label>Zeilenfilter für BI und Pivot<input id="pvFilter" type="search"></label><label for="pvSheet">Arbeitsblatt</label>
           <select id="pvSheet"></select>
         </div>
         <div class="field">
@@ -638,10 +696,17 @@
       let i = 0;
       while (i < expr.length) {
         const ch = expr[i];
+        if(ch==="'"||/[A-Za-z_$]/.test(ch)){
+          const ref=/^(?:'((?:[^']|'')+)'|([A-Za-z_][\w]*))!\$?([A-Za-z]+)\$?(\d+)/.exec(expr.slice(i));
+          if(ref){tokens.push({t:"ID",v:ref[3].toUpperCase()+ref[4],sheet:(ref[1]||ref[2]).replaceAll("''","'")});i+=ref[0].length;continue}
+          const local=/^\$?([A-Za-z]+)\$?(\d+)/.exec(expr.slice(i));
+          if(local){tokens.push({t:"ID",v:local[1].toUpperCase()+local[2]});i+=local[0].length;continue}
+        }
         if (/\s/.test(ch)) { i++; continue; }
         if (ch === '"') {
           let s = ""; i++;
-          while (i < expr.length && expr[i] !== '"') s += expr[i++];
+          while(i<expr.length){if(expr[i]==='"'){if(expr[i+1]!=='"')break;i++}s+=expr[i++]}
+          if(i>=expr.length)throw Error("#TEXT!");
           i++;
           tokens.push({ t: "STR", v: s });
           continue;
@@ -649,7 +714,7 @@
         if (/[0-9]/.test(ch) || (ch === "." && /[0-9]/.test(expr[i + 1] || ""))) {
           let num = "";
           while (i < expr.length && /[0-9.]/.test(expr[i])) num += expr[i++];
-          tokens.push({ t: "NUM", v: parseFloat(num) });
+          if(!Number.isFinite(Number(num)))throw Error("#ZAHL!");tokens.push({ t: "NUM", v: parseFloat(num) });
           continue;
         }
         if (/[A-Za-z_]/.test(ch)) {
@@ -670,14 +735,16 @@
       return tokens;
     }
 
-    function evaluateSheet(sheet) {
-      const cache = new Map();
-      const visiting = new Set();
+    function evaluateSheet(sheet,context={caches:new Map(),visiting:new Set()}) {
+      const {caches,visiting}=context;
+      if(!caches.has(sheet))caches.set(sheet,new Map());
+      const cache=caches.get(sheet);
 
       function evalCell(addr) {
-        const key = addr.toUpperCase();
+        const key=addr.toUpperCase(),ref=parseRef(key),full=sheet.id+"!"+key;
+        if(!ref||ref.row<0||ref.col<0||ref.row>=sheet.rows||ref.col>=sheet.cols)return {error:"#REF!",value:"#REF!"};
         if (cache.has(key)) return cache.get(key);
-        if (visiting.has(key)) return { error: "#ZIRKEL!", value: "#ZIRKEL!" };
+        if (visiting.has(full)) return { error: "#ZIRKEL!", value: "#ZIRKEL!" };
         const cell = sheet.cells[key];
         if (!cell || cell.raw === undefined || cell.raw === "") {
           const empty = { value: "", num: NaN };
@@ -692,22 +759,29 @@
           cache.set(key, res);
           return res;
         }
-        visiting.add(key);
+        visiting.add(full);
         try {
           const tokens = tokenize(raw.slice(1));
           let pos = 0;
           const peek = () => tokens[pos];
           const next = () => tokens[pos++];
 
-          function expandRange(a, b) {
+          function resolve(tok){
+            if(!tok.sheet)return sheet;
+            const matches=workbook.sheets.filter(x=>x.name.toLowerCase()===tok.sheet.toLowerCase());
+            if(matches.length!==1)throw Error("#REF!");return matches[0]
+          }
+          function expandRange(a, b, target) {
             const p1 = parseRef(a), p2 = parseRef(b);
             if (!p1 || !p2) throw new Error("#REF!");
             const r1 = Math.min(p1.row, p2.row), r2 = Math.max(p1.row, p2.row);
             const c1 = Math.min(p1.col, p2.col), c2 = Math.max(p1.col, p2.col);
+            if(r2>=target.rows||c2>=target.cols||(r2-r1+1)*(c2-c1+1)>100000)throw Error("#REF!");
+            const read=evaluateSheet(target,context).evalCell;
             const vals = [];
             for (let r = r1; r <= r2; r++) {
               for (let c = c1; c <= c2; c++) {
-                const ev = evalCell(addrOf(r, c));
+                const ev = read(addrOf(r, c));
                 if (ev.error) throw new Error(ev.error);
                 vals.push(ev.value);
               }
@@ -778,8 +852,8 @@
             if (peek() && peek().t === "OP" && peek().v === ")") return args;
             while (true) {
               if (peek() && peek().t === "ID" && tokens[pos + 1] && tokens[pos + 1].v === ":" && tokens[pos + 2] && tokens[pos + 2].t === "ID") {
-                const a = next().v; next(); const b = next().v;
-                args.push({ isRange: true, values: expandRange(a, b) });
+                const start=next(),a=start.v;next();const end=next(),b=end.v;if(end.sheet&&resolve(end)!==resolve(start))throw Error("#REF!");
+                args.push({ isRange: true, values: expandRange(a,b,resolve(start)) });
               } else {
                 args.push({ isRange: false, value: parseComparison() });
               }
@@ -829,7 +903,7 @@
                   const val = toNum(args[0] ? args[0].value : 0);
                   const d = Math.round(toNum(args[1] ? args[1].value : 0));
                   const f = Math.pow(10, d);
-                  return Math.round(val * f) / f;
+                  return Math.sign(val)*Math.round(Math.abs(val)*f+1e-10)/f;
                 }
                 if (name === "IF" || name === "WENN") {
                   const cond = args[0] ? args[0].value : false;
@@ -838,7 +912,7 @@
                 throw new Error("#NAME?");
               }
               if (parseRef(name)) {
-                const ev = evalCell(name);
+                const ev = evaluateSheet(resolve(tok),context).evalCell(name);
                 if (ev.error) throw new Error(ev.error);
                 return ev.value;
               }
@@ -849,13 +923,13 @@
             throw new Error("#FEHLER!");
           }
 
-          const val = parseComparison();
+          const val = parseComparison();if(peek())throw Error("#FEHLER!");if(typeof val==="number"&&!Number.isFinite(val))throw Error("#ZAHL!");
           const res = typeof val === "number" ? { value: val, num: val } : { value: val, num: NaN };
           cache.set(key, res);
-          visiting.delete(key);
+          visiting.delete(full);
           return res;
         } catch (err) {
-          visiting.delete(key);
+          visiting.delete(full);
           const msg = err && err.message && err.message.startsWith("#") ? err.message : "#FEHLER!";
           const res = { error: msg, value: msg, num: NaN };
           cache.set(key, res);
@@ -863,7 +937,7 @@
         }
       }
 
-      for (const k of Object.keys(sheet.cells)) evalCell(k);
+
       return { evalCell };
     }
 
@@ -1011,6 +1085,7 @@
       const prev = sheet.cells[addr] ? sheet.cells[addr].raw : "";
       if (prev === rawVal) return;
       pushUndo();
+      (sheet.edits??={})[addr]=[Date.now(),NODE_ID];
       if (rawVal === "" && (!sheet.cells[addr] || !sheet.cells[addr].fmt)) {
         delete sheet.cells[addr];
       } else {
@@ -1085,6 +1160,14 @@
       return { headers, rows };
     }
 
+    function filtered(sheet){
+      const {headers,rows}=extractSheetTable(sheet),q=$("#biFilter").value.trim().toLowerCase();
+      return {headers,rows:q?rows.filter(row=>row.some(v=>String(v).toLowerCase().includes(q))):rows}
+    }
+    for(const id of ["biFilter","pvFilter"])$("#"+id).oninput=e=>{
+      $("#biFilter").value=$("#pvFilter").value=e.target.value;
+      if(activeView==="bi")renderBi();else renderPivot()
+    };
     function populateBiControls() {
       const selSheet = $("#biSheet");
       const curSheet = selSheet.value || workbook.activeSheetId;
@@ -1108,7 +1191,7 @@
       const valIdx = parseInt($("#biValueCol").value || "2", 10);
       const chartType = $("#biChartType").value;
       const skipTotal = $("#biSkipTotal").value === "yes";
-      const { headers, rows } = extractSheetTable(sheet);
+      const { headers, rows } = filtered(sheet);
 
       const items = [];
       for (const r of rows) {
@@ -1259,7 +1342,7 @@
       const gIdx = parseInt($("#pvGroupCol").value || "1", 10);
       const vIdx = parseInt($("#pvValCol").value || "2", 10);
       const agg = $("#pvAgg").value;
-      const { headers, rows } = extractSheetTable(sheet);
+      const { headers, rows } = filtered(sheet);
 
       const groups = new Map();
       for (const r of rows) {
@@ -1297,7 +1380,7 @@
 
     /* ===== CSV Import / Export ===== */
     function parseCsvText(text) {
-      const firstLine = text.split(/\r?\n/)[0] || "";
+      text=text.replace(/^\uFEFF/,"");const firstLine = text.split(/\r?\n/)[0] || "";
       const delim = (firstLine.match(/;/g) || []).length >= (firstLine.match(/,/g) || []).length ? ";" : ",";
       const rows = [];
       let cur = [], field = "", inQ = false;
@@ -1314,12 +1397,12 @@
           else if (ch !== "\r") field += ch;
         }
       }
-      if (field.length || cur.length) { cur.push(field); rows.push(cur); }
+      if(inQ)throw Error("CSV · nicht geschlossenes Textfeld");if (field.length || cur.length) { cur.push(field); rows.push(cur); }
       return rows.filter(r => r.some(c => c.trim() !== ""));
     }
 
     function importCsvIntoNewSheet(name, text) {
-      const rows = parseCsvText(text);
+      let rows;try{rows=parseCsvText(text)}catch(e){toast(e.message);return}
       if (!rows.length) { toast("CSV enthält keine Daten."); return; }
       pushUndo();
       const maxCols = Math.max(10, ...rows.map(r => r.length));
@@ -1372,7 +1455,7 @@
         const msg = ev.data;
         if (!msg || msg.sender === NODE_ID) return;
         if (msg.type === "STATE" && msg.workbook && msg.workbook.updatedAt > workbook.updatedAt) {
-          workbook = msg.workbook;
+          mergeWorkbooks(msg.workbook);
           renderAll();
           toast("Änderung aus anderem Tab synchronisiert.");
         }
@@ -1467,7 +1550,7 @@
         }
         const parsed = JSON.parse(text);
         if (parsed && Array.isArray(parsed.sheets)) {
-          workbook = parsed;
+          if(!confirm("Geteilte Arbeitsmappe öffnen? Ungesicherte Änderungen vorher exportieren."))return false;workbook = parsed;
           history.replaceState(null, "", location.pathname + location.search);
           toast("Snapshot aus URL-Link geladen.");
           return true;
@@ -1477,15 +1560,23 @@
     }
 
     function mergeWorkbooks(incoming) {
-      if (!incoming || !Array.isArray(incoming.sheets)) return 0;
+      if (!incoming || !Array.isArray(incoming.sheets)||incoming.sheets.some(sh=>!sh||!sh.cells||typeof sh.name!=="string"||!Number.isInteger(sh.rows)||!Number.isInteger(sh.cols)||sh.rows*sh.cols>300000)) return 0;
       let merged = 0;
       for (const sh of incoming.sheets) {
         const local = workbook.sheets.find(s => s.id === sh.id);
         if (!local) {
           workbook.sheets.push(sh);
           merged++;
-        } else if ((sh.updatedAt || 0) >= (local.updatedAt || 0)) {
-          local.cells = { ...local.cells, ...sh.cells };
+        }else{
+          local.edits??={};
+          for(const addr of new Set([...Object.keys(sh.cells),...Object.keys(sh.edits||{})])){
+            if(!parseRef(addr))continue;
+            const a=local.edits[addr],b=sh.edits?.[addr];
+            if(a&&!b||a&&b&&(a[0]>b[0]||a[0]===b[0]&&a[1]>=b[1]))continue;
+            if(!a&&!b&&local.cells[addr]&&sh.updatedAt<local.updatedAt)continue;
+            if(b)local.edits[addr]=b;
+            if(sh.cells[addr])local.cells[addr]=sh.cells[addr];else if(b)delete local.cells[addr]
+          }
           local.rows = Math.max(local.rows, sh.rows || 25);
           local.cols = Math.max(local.cols, sh.cols || 10);
           local.updatedAt = Math.max(local.updatedAt || 0, sh.updatedAt || Date.now());
@@ -1696,80 +1787,44 @@
       }
       renderAll();
     })();
-  
-  /* ===== Progressive WebMCP Adapter (W3C toolManager + Chrome modelContext) ===== */
-  (function registerWebMcpTools() {
-    const tools = [
-      {
-        name: "list_sheets",
-        title: "Tabellenblätter auflisten",
-        description: "Listet alle Arbeitsblätter der aktuellen Arbeitsmappe mit Zeilen-/Spaltenzahl und belegten Zellen.",
-        inputSchema: { type: "object", properties: {} },
-        annotations: { readOnlyHint: true, consequentialHint: false },
-        execute: async () => {
-          const sheets = (workbook && workbook.sheets) || [];
-          return { workbookTitle: workbook ? workbook.title : "", activeSheetId: workbook ? workbook.activeSheetId : null, sheets: sheets.map(s => ({ id: s.id, name: s.name, rows: s.rows, cols: s.cols, filledCells: Object.keys(s.cells || {}).length })) };
-        }
-      },
-      {
-        name: "get_sheet_overview",
-        title: "Arbeitsblatt-Überblick",
-        description: "Liest Kopfzeilen und erste belegte Zellwerte eines Arbeitsblatts aus.",
-        inputSchema: { type: "object", properties: { sheetId: { type: "string" } } },
-        annotations: { readOnlyHint: true, consequentialHint: false },
-        execute: async (args = {}) => {
-          const sheets = (workbook && workbook.sheets) || [];
-          const sh = sheets.find(s => s.id === args.sheetId) || sheets.find(s => s.id === (workbook && workbook.activeSheetId)) || sheets[0];
-          if (!sh) return { found: false };
-          const entries = Object.entries(sh.cells || {}).slice(0, 40).map(([addr, cell]) => ({ addr, raw: cell && cell.raw }));
-          return { found: true, id: sh.id, name: sh.name, totalCells: Object.keys(sh.cells || {}).length, sampleCells: entries };
-        }
-      }
-    ];
-    try {
-      Object.defineProperty(window, "__WEBMCP_TOOLS__", {
-        value: Object.freeze(tools.map(t => Object.freeze({
-          app: "spreadsheet-bi-studio",
-          name: t.name,
-          title: t.title,
-          description: t.description,
-          inputSchema: t.inputSchema,
-          annotations: t.annotations
-        }))),
-        writable: false,
-        configurable: true
-      });
-    } catch (_) {}
-    for (const t of tools) {
+
+
+  // Nur Zähler. Keine fremden Eingaben in gespeicherten Inhalten suchen.
+  (() => {
+    const register=(name,description,execute,schema={},readOnlyHint=true)=>{
+      const inputSchema={type:'object',properties:schema,additionalProperties:false,required:Object.keys(schema)};
+      const props={description,inputSchema,annotations:{readOnlyHint}};
       try {
-        if (typeof window !== "undefined" && window.toolManager && typeof window.toolManager.registerTool === "function") {
-          window.toolManager.registerTool({
-            name: t.name,
-            naturalLanguageProperties: {
-              title: t.title,
-              description: t.description,
-              inputSchema: t.inputSchema,
-              annotations: t.annotations
-            },
-            execute: t.execute
-          });
-        }
-      } catch (_) {}
-      try {
-        if (typeof document !== "undefined" && document.modelContext && typeof document.modelContext.registerTool === "function") {
-          document.modelContext.registerTool({
-            name: t.name,
-            description: t.description,
-            inputSchema: t.inputSchema,
-            annotations: t.annotations,
-            execute: t.execute
-          });
-        }
-      } catch (_) {}
-    }
+        const registered=typeof window.toolManager?.registerTool==='function'
+          ? window.toolManager.registerTool({name,naturalLanguageProperties:{...props,title:description},execute})
+          : document.modelContext?.registerTool?.({name,...props,execute});
+        Promise.resolve(registered).catch(()=>console.warn('Werkzeug nicht verfügbar',name))
+      } catch {console.warn('Werkzeug nicht verfügbar',name)}
+    };
+    register('get_sheet_overview','Blätter und belegte Zellen zählen',async(input={})=>{return {sheets:workbook.sheets.length,cells:workbook.sheets.reduce((n,s)=>n+Object.keys(s.cells).length,0)}});
   })();
+
 
 })();
   </script>
+<script>
+  // Native Schaltflächen sowie per Tastatur erreichbare dynamische Zeilen
+  (() => {
+    const prepare = root => {
+      for (const el of root.querySelectorAll('button[title],.col-item,.doc-item,.deal-card,.task-card,.ev-chip,.post-chip,.note-item,.field-item,[draggable=true],.lib-item')) {
+        if(el.matches('button')){if(!el.getAttribute('aria-label') && el.textContent.trim().length<3) el.setAttribute('aria-label',el.title)}
+        else if(!el.hasAttribute('tabindex')){el.tabIndex=0;el.dataset.keyClick='';}
+      }
+    };
+    prepare(document);
+    new MutationObserver(rs=>{if(rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1)))prepare(document)}).observe(document.body,{subtree:true,childList:true});
+    document.addEventListener('keydown',e=>{
+      if(e.target.matches('[data-key-click]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click()}
+    });
+    let last;
+    document.addEventListener('click',e=>{if(!e.target.closest('dialog')) last=e.target.closest('button,[tabindex]')},true);
+    document.addEventListener('close',e=>{if(!document.querySelector('dialog[open]')&&last?.isConnected)last.focus()},true);
+  })();
+</script>
 </body>
 </html>
