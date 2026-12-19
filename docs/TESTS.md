@@ -39,3 +39,9 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Die WebMCP-Registrierung beschreibt Eingabe und Ausgabe. Testdoubles prüfen beide API-Profile, Vorrang bei gleichzeitiger Verfügbarkeit und Betrieb ohne Schnittstelle. Löschmarken verhindern das Wiederauftauchen beim Abgleich mit einem älteren Stand. Tabellen lassen sich lokal horizontal bewegen und bekommen ausreichend breite Zellen. Die Aggregation erfolgt für jede Gruppe und für die Gesamtheit auf den gefilterten Quellwerten. Der CSV-Export enthält den Gesamtwert.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Fehler in BI und Pivot als Teilergebnis ausweisen
+
+Importiere eine CSV-Datei in ein eigenes Blatt oder bearbeite einzelne Zellen. Die Gesamtzeile berechnet die gewählte Aggregation über alle gefilterten Werte. Filter und Hinweise auf nicht auswertbare Zellen beim Export beachten. Die Bedienung mit Tastatur und kleinen Bildschirmen wird durch angepasste Beschriftungen und Rückmeldungen unterstützt.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.

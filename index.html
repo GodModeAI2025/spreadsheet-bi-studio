@@ -308,6 +308,12 @@
       .form-grid .full{grid-column:1/-1}
       .dlg-foot,.dlg-head{flex-wrap:wrap;gap:8px}
     }
+
+    button:disabled{cursor:not-allowed}
+    dialog [role=status].dialog-notice{display:block;position:sticky;top:0;z-index:5;overflow-wrap:anywhere;padding:10px 14px;background:#302651;color:#fff}
+    summary{cursor:pointer;min-height:44px;padding-block:10px}
+    @media(pointer:coarse),(max-width:620px){button:not([data-fid]){min-height:44px}}
+
   </style>
 </head>
 <body>
@@ -365,8 +371,8 @@
       </div>
 
       <div class="sheet-tabs-bar">
-        <div id="sheetTabs" class="sheet-tabs"></div>
-        <span class="drop-hint">Tipp: CSV-Datei per Drag &amp; Drop auf die Tabelle ziehen · Formeln: <code>=SUM</code>, <code>=AVG</code>, <code>=MIN</code>, <code>=MAX</code>, <code>=COUNT</code>, <code>=IF</code>, <code>=ROUND</code></span>
+        <div id="sheetTabs" class="sheet-tabs" tabindex="0" role="group" aria-label="Arbeitsblätter · Pfeiltasten zur Auswahl, Enter öffnet das Blatt"></div>
+        <span class="drop-hint">Pfeiltasten wechseln die Zelle. Enter bearbeitet und übernimmt, Escape bricht ab. Tab verlässt das Raster. CSV-Datei per Drag &amp; Drop auf die Tabelle ziehen · Formeln: <code>=SUM</code>, <code>=AVG</code>, <code>=MIN</code>, <code>=MAX</code>, <code>=COUNT</code>, <code>=IF</code>, <code>=ROUND</code></span>
       </div>
     </section>
 
@@ -401,6 +407,7 @@
         </div>
       </div>
 
+      <p id="biIssues" role="status" hidden></p>
       <div id="kpiGrid" class="kpi-grid"></div>
       <div id="chartStage" class="chart-stage">
         <div id="chartTooltip" class="chart-tooltip"></div>
@@ -436,6 +443,7 @@
         <button id="btnExportPivotCsv" class="btn primary">Pivot als CSV exportieren</button>
       </div>
       <div class="table-scroll" role="region" tabindex="0" aria-label="Pivot-Auswertung · horizontal blättern">
+        <p id="pivotIssues" role="status" hidden></p>
         <table id="pivotTable" class="data-table"></table>
       </div>
     </section>
@@ -464,11 +472,11 @@
         <div class="controls-row" style="margin-bottom:8px;">
           <div class="field" style="flex:1;">
             <label for="iceUrl">STUN / TURN URL</label>
-            <input id="iceUrl" type="text" value="stun:stun.l.google.com:19302">
+            <input id="iceUrl" aria-label="STUN-Server für die Direktverbindung" type="text" value="stun:stun.l.google.com:19302">
           </div>
-          <button id="btnRtcCreateOffer" class="btn primary sm">1. Offer erstellen (Host)</button>
-          <button id="btnRtcAcceptOffer" class="btn sm">2. Offer annehmen (Gast)</button>
-          <button id="btnRtcApplyAnswer" class="btn sm">3. Answer anwenden (Host)</button>
+          <button id="btnRtcCreateOffer" class="btn primary sm">1. Angebot erstellen (Host)</button>
+          <button id="btnRtcAcceptOffer" class="btn sm">2. Angebot beantworten (Gast)</button>
+          <button id="btnRtcApplyAnswer" class="btn sm">3. Antwort übernehmen (Host)</button>
         </div>
         <label style="font-size:12px;font-weight:700;color:var(--sub);">Lokales SDP (zum Kopieren)</label>
         <textarea id="rtcLocalSdp" class="code-area" readonly placeholder="Hier erscheint Ihr Offer oder Answer..."></textarea>
@@ -482,7 +490,7 @@
         <p>Komprimiert die gesamte Arbeitsmappe lokal per <code>CompressionStream</code> direkt in den URL-Hash.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button id="btnShareHash" class="btn primary sm">Snapshot-Link erzeugen &amp; kopieren</button>
-          <input id="shareHashOut" type="text" readonly style="flex:1;min-width:200px;padding:6px 10px;border:1px solid var(--edge);border-radius:8px;font-size:12px;font-family:var(--mono);">
+          <input id="shareHashOut" aria-label="Freigabelink" type="text" readonly style="flex:1;min-width:200px;padding:6px 10px;border:1px solid var(--edge);border-radius:8px;font-size:12px;font-family:var(--mono);">
         </div>
       </div>
     </div>
@@ -501,7 +509,7 @@
         <h3>CSV-Austausch (Aktives Arbeitsblatt)</h3>
         <p>Importiert CSV-Dateien mit automatischer Erkennung von Semikolon (<code>;</code>) oder Komma (<code>,</code>) oder exportiert das aktuelle Blatt.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <label class="btn primary sm">CSV importieren<input id="fileCsvImport" type="file" accept=".csv,text/csv" hidden></label>
+          <button type="button" class="btn primary sm" data-file="fileCsvImport">CSV importieren</button><input id="fileCsvImport" type="file" accept=".csv,text/csv" hidden>
           <button id="btnExportCsv" class="btn sm">Aktives Blatt als CSV (;) exportieren</button>
         </div>
       </div>
@@ -510,8 +518,8 @@
         <p>Exportieren Sie die komplette Arbeitsmappe als JSON oder führen Sie fremde Stände zerstörungsfrei anhand von Blatt-IDs und Zeitstempeln zusammen.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button id="btnExportJson" class="btn primary sm">JSON-Backup speichern</button>
-          <label class="btn sm">JSON ersetzen<input id="fileJsonReplace" type="file" accept=".json,application/json" hidden></label>
-          <label class="btn sm">JSON zusammenführen (Merge)<input id="fileJsonMerge" type="file" accept=".json,application/json" hidden></label>
+          <button type="button" class="btn sm" data-file="fileJsonReplace">JSON ersetzen</button><input id="fileJsonReplace" type="file" accept=".json,application/json" hidden>
+          <button type="button" class="btn sm" data-file="fileJsonMerge">JSON zusammenführen</button><input id="fileJsonMerge" type="file" accept=".json,application/json" hidden>
         </div>
       </div>
       <div class="collab-box">
@@ -542,6 +550,15 @@
 
     let toastTimer = null;
     function toast(msg) {
+      const dialog=document.querySelector("dialog[open]");
+      if(dialog){
+        let box=dialog.querySelector(".dialog-notice");
+        if(!box){
+          box=document.createElement("div");box.className="dialog-notice";box.setAttribute("role","status");dialog.prepend(box)
+        }
+        box.textContent=msg;clearTimeout(box._timer);box._timer=setTimeout(()=>box.remove(),4500)
+      }
+
       const el = $("#toast");
       el.textContent = msg;
       el.classList.add("show");
@@ -1145,12 +1162,19 @@
 
     function renderSheetTabs() {
       const host = $("#sheetTabs");
+      host.onkeydown=e=>{
+        const buttons=[...host.querySelectorAll("button")],current=buttons.indexOf(document.activeElement);
+        if(["ArrowLeft","ArrowRight"].includes(e.key)){
+          e.preventDefault();
+          buttons[(current+(e.key==="ArrowLeft"?-1:1)+buttons.length)%buttons.length].focus()
+        }else if(current===-1&&e.key==="Enter"){e.preventDefault();host.querySelector(".active")?.focus()}
+      };
       host.innerHTML = "";
       workbook.sheets.forEach(sh => {
         const btn = document.createElement("button");
         btn.className = "sheet-tab" + (sh.id === workbook.activeSheetId ? " active" : "");
-        btn.textContent = sh.name;
-        btn.onclick = () => { workbook.activeSheetId = sh.id; selected = { row: 0, col: 0 }; renderAll(); };
+        btn.textContent = sh.name;btn.setAttribute("aria-pressed",String(sh.id===workbook.activeSheetId));
+        btn.onclick = () => { workbook.activeSheetId = sh.id; selected = { row: 0, col: 0 }; renderAll(); $("#sheetTabs .active").focus(); };
         btn.ondblclick = () => {
           const next = prompt("Arbeitsblatt umbenennen:", sh.name);
           if(next?.trim())renameSheet(sh,next.trim());
@@ -1168,6 +1192,10 @@
         markDirty(); renderAll();
       };
       host.appendChild(addBtn);
+      const rename=document.createElement("button");
+      rename.className="btn sm";rename.textContent="Blatt umbenennen";
+      rename.onclick=()=>host.querySelector(".active").ondblclick();
+      host.appendChild(rename);
 
       if (workbook.sheets.length > 1) {
         const delBtn = document.createElement("button");
@@ -1271,8 +1299,9 @@
         if (moveRow || moveCol) moveSelection(moveRow, moveCol);
       };
       inp.onkeydown = (e) => {
-        if (e.key === "Enter") { e.preventDefault(); commit(1, 0); }
-        else if (e.key === "Tab") { e.preventDefault(); commit(0, e.shiftKey ? -1 : 1); }
+        e.stopPropagation();
+        if (e.key === "Enter") { e.preventDefault(); commit(1, 0); $("#gridShell").focus(); }
+        else if (e.key === "Tab") { commit(); $("#gridShell").focus(); }
         else if (e.key === "Escape") { editing = false; inp.remove(); $("#gridShell").focus(); }
       };
       inp.onblur = () => commit(0, 0);
@@ -1283,6 +1312,7 @@
       selected.row = Math.max(0, Math.min(sheet.rows - 1, selected.row + dr));
       selected.col = Math.max(0, Math.min(sheet.cols - 1, selected.col + dc));
       renderGrid();
+      $("#sheetGrid .selected")?.scrollIntoView({block:"nearest",inline:"nearest"});
     }
 
     /* ===== BI Dashboard ===== */
@@ -1301,10 +1331,12 @@
       const rows = [];
       for (let r = 1; r <= maxRow; r++) {
         const rowVals = [];
+        Object.defineProperties(rowVals,{sourceRow:{value:r},errors:{value:new Map()}});
         let hasData = false;
         for (let c = 0; c <= maxCol; c++) {
           const ev = evalCell(addrOf(r, c));
           if (ev.value !== "") hasData = true;
+          if(ev.error)rowVals.errors.set(c,ev.error);
           rowVals.push(ev.value);
         }
         if (hasData) rows.push(rowVals);
@@ -1340,6 +1372,29 @@
       renderBi();
     }
 
+    function reportSourceIssues(id,rows,label,value,skipBlank){
+      const issues=[],missing=[],text=[],labels=[];
+      for(const row of rows){
+        let failed=false;
+        for(const col of new Set([label,value])){
+          if(row.errors.has(col)){
+            issues.push(addrOf(row.sourceRow,col)+" "+row.errors.get(col));
+            failed=true
+          }
+        }
+        if(failed)continue;
+        if(skipBlank&&!String(row[label]??"").trim())labels.push(addrOf(row.sourceRow,label));
+        else if(row[value]==null||row[value]==="")missing.push(addrOf(row.sourceRow,value));
+        else if(!Number.isFinite(row[value]))text.push(addrOf(row.sourceRow,value))
+      }
+      const parts=[];
+      for(const [name,list] of [["Fehler",issues],["Leerwerte",missing],["Ohne Zahl",text],["Ohne Beschriftung",labels]]){
+        if(list.length)parts.push(name+" ("+list.length+") "+list.slice(0,12).join(", ")+(list.length>12?" …":""))
+      }
+      const el=$(id);
+      el.hidden=!parts.length;
+      el.textContent=parts.length?"Teilergebnis · Ausgeschlossen · "+parts.join(" · "):""
+    }
     function renderBi() {
       const sheet = workbook.sheets.find(s => s.id === $("#biSheet").value) || workbook.sheets[0];
       const lblIdx = parseInt($("#biLabelCol").value || "0", 10);
@@ -1348,8 +1403,10 @@
       const skipTotal = $("#biSkipTotal").value === "yes";
       const { headers, rows } = filtered(sheet);
 
+      reportSourceIssues("#biIssues",rows,lblIdx,valIdx,true);
       const items = [];
       for (const r of rows) {
+        if(r.errors.has(lblIdx))continue;
         const label = String(r[lblIdx] ?? "").trim();
         const num=Number.isFinite(r[valIdx])?r[valIdx]:NaN;
         if (!label || Number.isNaN(num)) continue;
@@ -1508,8 +1565,10 @@
       const agg = $("#pvAgg").value;
       const { headers, rows } = filtered(sheet);
 
+      reportSourceIssues("#pivotIssues",rows,gIdx,vIdx,false);
       const groups = new Map();
       for (const r of rows) {
+        if(r.errors.has(gIdx))continue;
         const key=String(r[gIdx]??"").trim()||"(Leer)";
         const num=r[vIdx];
         if(!Number.isFinite(num))continue;
@@ -1829,7 +1888,7 @@
       if (editing) return;
       if (e.key === "ArrowDown") { e.preventDefault(); moveSelection(1, 0); }
       else if (e.key === "ArrowUp") { e.preventDefault(); moveSelection(-1, 0); }
-      else if (e.key === "ArrowRight" || e.key === "Tab") { e.preventDefault(); moveSelection(0, 1); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); moveSelection(0, 1); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); moveSelection(0, -1); }
       else if (e.key === "Enter" || e.key === "F2") { e.preventDefault(); startInlineEdit(); }
       else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); setCellValue(selected.row, selected.col, ""); }
@@ -1922,6 +1981,7 @@
     });
     $("#btnExportPivotCsv").onclick = () => {
       const lines = ["Gruppe;Anzahl;Wert", ...lastPivotRows.map(r=>'"'+r.key.replaceAll('"','""')+'";'+r.count+';'+(r.value===null?'':String(r.value).replace(".",",")))];
+      if(!$("#pivotIssues").hidden)lines.push('"'+$("#pivotIssues").textContent.replaceAll('"','""')+'";;');
       downloadFile("pivot-auswertung.csv", "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8");
     };
 
@@ -2027,8 +2087,8 @@
         const registered=typeof window.toolManager?.registerTool==='function'
           ? window.toolManager.registerTool({name,naturalLanguageProperties:{...props,title:description},execute})
           : document.modelContext?.registerTool?.({name,...props,execute});
-        Promise.resolve(registered).catch(()=>console.warn('Werkzeug nicht verfügbar',name))
-      } catch {console.warn('Werkzeug nicht verfügbar',name)}
+        Promise.resolve(registered).catch(()=>toast("Browser-Werkzeug nicht verfügbar · "+name))
+      } catch {toast("Browser-Werkzeug nicht verfügbar · "+name)}
     };
     register('get_sheet_overview','Blätter und belegte Zellen zählen',async(input={})=>{return {sheets:workbook.sheets.length,cells:workbook.sheets.reduce((n,s)=>n+Object.keys(s.cells).length,0)}});
   })();
@@ -2045,6 +2105,18 @@
         else if(!el.hasAttribute('tabindex')){el.tabIndex=0;el.dataset.keyClick='';}
       }
     };
+    for(const b of document.querySelectorAll("button[data-file]")){
+      const field=document.getElementById(b.dataset.file);
+      b.onclick=()=>{field.value="";field.click()};
+      field.addEventListener("cancel",()=>b.focus())
+    }
+    const hint=e=>{
+      const b=e.target.closest?.("button[aria-label]:not([title])");
+      if(b&&b.innerText.trim().length<4)b.title=b.getAttribute("aria-label")
+    };
+    document.addEventListener("focusin",hint);
+    document.addEventListener("pointerover",hint);
+    document.addEventListener("close",e=>e.target.querySelector?.(".dialog-notice")?.remove(),true);
     prepare(document);
     new MutationObserver(rs=>{if(rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1)))prepare(document)}).observe(document.body,{subtree:true,childList:true});
     document.addEventListener('keydown',e=>{
