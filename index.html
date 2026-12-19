@@ -1000,6 +1000,7 @@
       $("#btnRedo").disabled = redoStack.length === 0;
     }
 
+    const tick=prev=>[Math.max(Date.now(),(prev?.[0]||0)+1),NODE_ID];
     function markDirty(broadcast = true) {
       workbook.updatedAt = Date.now();
       const s = activeSheet();
@@ -1120,7 +1121,7 @@
       const prev = sheet.cells[addr] ? sheet.cells[addr].raw : "";
       if (prev === rawVal) return;
       pushUndo();
-      (sheet.edits??={})[addr]=[Date.now(),NODE_ID];
+      (sheet.edits??={})[addr]=tick(sheet.edits?.[addr]);
       if (rawVal === "" && (!sheet.cells[addr] || !sheet.cells[addr].fmt)) {
         delete sheet.cells[addr];
       } else {
@@ -1516,9 +1517,9 @@
       bc.onmessage = (ev) => {
         const msg = ev.data;
         if (!msg || msg.sender === NODE_ID) return;
-        if (msg.type === "STATE" && msg.workbook && msg.workbook.updatedAt > workbook.updatedAt) {
+        if (msg.type === "STATE" && msg.workbook) {
           mergeWorkbooks(msg.workbook);
-          renderAll();
+          if(!editing)renderAll();
           toast("Änderung aus anderem Tab synchronisiert.");
         }
       };
@@ -1624,6 +1625,11 @@
     function mergeWorkbooks(incoming) {
       if (!incoming || !Array.isArray(incoming.sheets)||incoming.sheets.some(sh=>!sh||!sh.cells||typeof sh.name!=="string"||!Number.isInteger(sh.rows)||!Number.isInteger(sh.cols)||sh.rows*sh.cols>300000)) return 0;
       let merged = 0;
+      const title=incoming.titleEdit,prior=workbook.titleEdit;
+      if(typeof incoming.title==="string"&&Array.isArray(title)&&Number.isFinite(title[0])&&
+        (!prior||title[0]>prior[0]||title[0]===prior[0]&&title[1]>prior[1])){
+        workbook.title=incoming.title;workbook.titleEdit=title;merged++
+      }
       for (const sh of incoming.sheets) {
         const local = workbook.sheets.find(s => s.id === sh.id);
         if (!local) {
@@ -1675,7 +1681,7 @@
       };
     });
 
-    $("#workbookTitle").oninput = (e) => { workbook.title = e.target.value; markDirty(); };
+    $("#workbookTitle").oninput = (e) => { workbook.title = e.target.value;workbook.titleEdit=tick(workbook.titleEdit);markDirty(); };
 
     $("#sheetGrid").onclick = (e) => {
       const td = e.target.closest("td[data-r]");
@@ -1726,6 +1732,7 @@
       if (key === "bold") fmt.bold = !fmt.bold;
       else fmt.type = fmt.type === val ? undefined : val;
       sheet.cells[addr] = { ...cell, fmt };
+      (sheet.edits??={})[addr]=tick(sheet.edits?.[addr]);
       markDirty(); renderGrid();
     }
     $("#fmtBold").onclick = () => toggleFormat("bold");
@@ -1736,16 +1743,29 @@
     $("#btnAddRow").onclick = () => { pushUndo(); activeSheet().rows = Math.min(200, activeSheet().rows + 5); markDirty(); renderGrid(); };
     $("#btnAddCol").onclick = () => { pushUndo(); activeSheet().cols = Math.min(52, activeSheet().cols + 2); markDirty(); renderGrid(); };
 
+    function restoreEdits(raw){
+      const restored=JSON.parse(raw);
+      if(restored.title!==workbook.title)restored.titleEdit=tick(workbook.titleEdit);
+      for(const sh of restored.sheets){
+        const prev=workbook.sheets.find(x=>x.id===sh.id);if(!prev)continue;
+        if(prev.name!==sh.name)sh.renamed=tick(prev.renamed);
+        sh.edits={...prev.edits};
+        for(const addr of new Set([...Object.keys(sh.cells),...Object.keys(prev.cells)])){
+          if(JSON.stringify(sh.cells[addr])!==JSON.stringify(prev.cells[addr]))sh.edits[addr]=tick(prev.edits?.[addr])
+        }
+      }
+      workbook=restored
+    }
     $("#btnUndo").onclick = () => {
       if (!undoStack.length) return;
       redoStack.push(JSON.stringify(workbook));
-      workbook = JSON.parse(undoStack.pop());
+      restoreEdits(undoStack.pop());
       updateUndoButtons(); markDirty(); renderAll();
     };
     $("#btnRedo").onclick = () => {
       if (!redoStack.length) return;
       undoStack.push(JSON.stringify(workbook));
-      workbook = JSON.parse(redoStack.pop());
+      restoreEdits(redoStack.pop());
       updateUndoButtons(); markDirty(); renderAll();
     };
 

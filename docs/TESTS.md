@@ -27,3 +27,9 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Die Anwendung meldet fehlgeschlagene Schreibvorgänge und weist vor dem Verlassen auf ungesicherte Änderungen hin. Ein Testdouble simuliert die gleichzeitige Verweigerung von IndexedDB und localStorage.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Arbeitsmappentitel, Formate und Rückgängig abgleichen
+
+Titel und Formatänderungen erhalten eigene Änderungsstände. Zurückgenommene Zellen senden eine neue Version. Der Test ändert den Titel zwischen zwei Tabs und über WebRTC und prüft das Rückgängigmachen und Wiederholen einer Zelländerung.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.

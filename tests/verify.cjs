@@ -72,6 +72,16 @@ async function main(engine){
  await p.waitForTimeout(310);await p.reload();await p.waitForFunction(()=>testApi.activeSheet().cells.C2.raw==='35')
 
  if(engine==='chromium'){
+  const tab=await page('',p.context())
+  await fill('#workbookTitle','Tabvergleich')
+  await tab.waitForFunction(()=>document.querySelector('#workbookTitle').value==='Tabvergleich')
+  await p.evaluate(()=>testApi.setCellValue(1,2,'36'))
+  await tab.waitForFunction(()=>testApi.activeSheet().cells.C2.raw==='36')
+  await click('#btnUndo')
+  await tab.waitForFunction(()=>testApi.activeSheet().cells.C2.raw==='35')
+  await click('#btnRedo')
+  await tab.waitForFunction(()=>testApi.activeSheet().cells.C2.raw==='36')
+  await tab.close()
   const host=await page('rtc'),guest=await page('rtc')
   const connect=async()=>{
    for(const [p,init] of [[host,true],[guest,false]])await p.evaluate(init=>{
@@ -90,6 +100,8 @@ async function main(engine){
    for(const p of [host,guest])await p.waitForFunction(()=>window.link?.readyState==='open')
   }
   await connect()
+  await host.fill('#workbookTitle','Titel via WebRTC')
+  await guest.waitForFunction(()=>testApi.book.title==='Titel via WebRTC')
   await host.evaluate(()=>link.send('{'))
   await host.waitForTimeout(140)
   await Promise.all([host.evaluate(()=>testApi.setCellValue(2,2,'101')),guest.evaluate(()=>testApi.setCellValue(3,2,'202'))])
