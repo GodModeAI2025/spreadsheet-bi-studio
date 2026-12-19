@@ -339,7 +339,7 @@
       <span id="peerStatus" class="pill hidden"><span class="dot"></span>P2P aktiv</span>
       <button id="btnUndo" class="btn sm" title="Rückgängig" disabled>↶</button>
       <button id="btnRedo" class="btn sm" title="Wiederholen" disabled>↷</button>
-      <button id="btnCollab" class="btn sm">Kollaboration</button>
+      <button id="btnCollab" class="btn sm">Zusammenarbeiten</button>
       <button id="btnData" class="btn sm">Import / Export</button>
       <button id="btnPrint" class="btn sm">Drucken / PDF</button>
     </div>
@@ -467,22 +467,25 @@
       </div>
 
       <div class="collab-box">
-        <h3>2. Direktes WebRTC DataChannel P2P (ohne Signaling-Server)</h3>
-        <p>Verbinden Sie zwei Browser direkt per Copy/Paste-Handshake. Optional können eigene STUN/TURN-Server hinterlegt werden.</p>
+        <h3>Direktverbindung über WebRTC</h3>
+        <p>Zwei Arbeitsmappen direkt abgleichen.</p>
         <div class="controls-row" style="margin-bottom:8px;">
           <div class="field" style="flex:1;">
             <label for="iceUrl">STUN / TURN URL</label>
             <input id="iceUrl" aria-label="STUN-Server für die Direktverbindung" type="text" value="stun:stun.l.google.com:19302">
           </div>
-          <button id="btnRtcCreateOffer" class="btn primary sm">1. Angebot erstellen (Host)</button>
-          <button id="btnRtcAcceptOffer" class="btn sm">2. Angebot beantworten (Gast)</button>
-          <button id="btnRtcApplyAnswer" class="btn sm">3. Antwort übernehmen (Host)</button>
+          <p style="flex:1 0 100%;margin:4px 0">Die Leitung gibt das Angebot an den Gast. Der Gast fügt es ein und gibt die Antwort zurück. Die Leitung fügt die Antwort ein. Tauscht die Daten nur vertraulich aus. Der eingetragene STUN-Server wird beim Start kontaktiert. Für lokale Versuche das Serverfeld leeren.</p>
+          <button id="btnRtcCreateOffer" class="btn primary sm">1. Leitung · Angebot erstellen</button>
+          <button id="btnRtcAcceptOffer" class="btn sm">2. Gast · Angebot beantworten</button>
+          <button id="btnRtcApplyAnswer" class="btn sm">3. Leitung · Antwort übernehmen</button>
         </div>
-        <label style="font-size:12px;font-weight:700;color:var(--sub);">Lokales SDP (zum Kopieren)</label>
-        <textarea id="rtcLocalSdp" class="code-area" readonly placeholder="Hier erscheint Ihr Offer oder Answer..."></textarea>
-        <label style="font-size:12px;font-weight:700;color:var(--sub);display:block;margin-top:8px;">Fremdes SDP (hier einfügen)</label>
-        <textarea id="rtcRemoteSdp" class="code-area" placeholder="Offer oder Answer der Gegenseite einfügen..."></textarea>
-        <div id="rtcLog" style="font-size:12.5px;color:var(--sub);margin-top:6px;">Status: Nicht verbunden</div>
+        <label style="font-size:12px;font-weight:700;color:var(--sub);">Eigene Verbindungsdaten (zum Kopieren)</label>
+        <textarea id="rtcLocalSdp" class="code-area" readonly aria-label="Eigene Verbindungsdaten kopieren" placeholder="Eigene Verbindungsdaten kopieren"></textarea>
+        <label style="font-size:12px;font-weight:700;color:var(--sub);display:block;margin-top:8px;">Empfangene Verbindungsdaten (hier einfügen)</label>
+        <textarea id="rtcRemoteSdp" class="code-area" aria-label="Empfangene Verbindungsdaten einfügen" placeholder="Empfangene Verbindungsdaten einfügen"></textarea>
+        <p role="status" id="rtcProgress" style="overflow-wrap:anywhere;font-weight:600">Nicht verbunden · Erst ein offener Nachrichtenkanal verbindet beide Seiten.</p>
+        <button type="button" class="btn sm" id="rtcDisconnect" disabled>Direktverbindung beenden</button>
+        <div id="rtcLog" style="font-size:12.5px;color:var(--sub);margin-top:6px;"></div>
       </div>
 
       <div class="collab-box">
@@ -1728,23 +1731,6 @@
         } catch {}
       };
     }
-    function createPeerConnection() {
-      const url = $("#iceUrl").value.trim() || "stun:stun.l.google.com:19302";
-      const pc = new RTCPeerConnection({ iceServers: [{ urls: url }] });
-      pc.onicecandidate = () => {
-        if (pc.iceGatheringState === "complete" && pc.localDescription) {
-          $("#rtcLocalSdp").value = JSON.stringify(pc.localDescription);
-        }
-      };
-      pc.onicegatheringstatechange = () => {
-        if (pc.iceGatheringState === "complete" && pc.localDescription) {
-          $("#rtcLocalSdp").value = JSON.stringify(pc.localDescription);
-          $("#rtcLog").textContent = "Status: SDP bereit zum Kopieren.";
-        }
-      };
-      return pc;
-    }
-
     function broadcastState() {
       if (bc) bc.postMessage({ type: "STATE", sender: NODE_ID, workbook });
       if (rtcDc && rtcDc.readyState === "open") {
@@ -1990,35 +1976,109 @@
     $("#btnPrint").onclick = () => window.print();
     $$("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
 
-    $("#btnRtcCreateOffer").onclick = async () => {
-      try {
-        rtcPc = createPeerConnection();
-        setupRtcChannel(rtcPc.createDataChannel("spreadsheet-sync"));
-        const offer = await rtcPc.createOffer();
-        await rtcPc.setLocalDescription(offer);
-        $("#rtcLog").textContent = "Status: Sammle ICE-Kandidaten...";
-      } catch (e) { $("#rtcLog").textContent = "Fehler: " + e.message; }
-    };
-    $("#btnRtcAcceptOffer").onclick = async () => {
-      try {
-        const remote = JSON.parse($("#rtcRemoteSdp").value.trim());
-        rtcPc = createPeerConnection();
-        rtcPc.ondatachannel = (ev) => setupRtcChannel(ev.channel);
-        await rtcPc.setRemoteDescription(remote);
-        const ans = await rtcPc.createAnswer();
-        await rtcPc.setLocalDescription(ans);
-        $("#rtcLog").textContent = "Status: Answer wird erstellt...";
-      } catch (e) { $("#rtcLog").textContent = "Fehler beim Offer-Import: " + e.message; }
-    };
-    $("#btnRtcApplyAnswer").onclick = async () => {
-      try {
-        if (!rtcPc) throw new Error("Erst Offer erstellen.");
-        const remote = JSON.parse($("#rtcRemoteSdp").value.trim());
-        await rtcPc.setRemoteDescription(remote);
-        $("#rtcLog").textContent = "Status: Answer angewendet, verbinde...";
-      } catch (e) { $("#rtcLog").textContent = "Fehler beim Answer-Import: " + e.message; }
-    };
+    // The local room and the remote WebRTC channel have separate status indicators.
+    {
+      const field=id=>document.getElementById(id);
+      const create=field("btnRtcCreateOffer"),respond=field("btnRtcAcceptOffer"),accept=field("btnRtcApplyAnswer");
+      const outgoing=field("rtcLocalSdp"),incoming=field("rtcRemoteSdp"),disconnect=field("rtcDisconnect");
+      const result=field("rtcProgress"),report=message=>result.textContent=message;
+      const again="Nicht verbunden. Neues Angebot erstellen und die neuen Daten auf beiden Seiten austauschen.";
+      let slowTimer,busy=false;
+      const slow=(peer,instruction)=>{
+        clearTimeout(slowTimer);
+        slowTimer=setTimeout(()=>{
+          if(rtcPc===peer&&rtcDc?.readyState!=="open")report(instruction+" Noch kein offener Kanal. Daten vollständig kopiert? Netzwerk prüfen und bei Bedarf neu beginnen.")
+        },12000)
+      };
+      function closePeer(){
+        clearTimeout(slowTimer);
+        const old=rtcPc;
+        if(old)field("rtcLog").textContent="Nicht verbunden";
+        rtcPc=null;
+        if(rtcDc){rtcDc.onclose=null;rtcDc.close();rtcDc=null}
+        old?.close();
+        disconnect.disabled=true;
+        const pill=field("p2pStatus")||field("peerStatus");
+        if(pill){pill.hidden=true;pill.classList.add("hidden")}
 
+      }
+      function attachChannel(peer,channel,guest){
+        if(peer!==rtcPc||channel.label!=="spreadsheet-sync"){channel.close();return}
+        setupRtcChannel(channel,false);
+        channel.addEventListener("open",()=>{
+          if(peer!==rtcPc)return;
+          clearTimeout(slowTimer);
+          report("Nachrichtenkanal offen · "+(guest?"Gast":"Leitung")+" · verbunden");
+          const pill=field("peerStatus")||field("p2pStatus");
+          if(pill){pill.hidden=false;pill.classList.remove("hidden")}
+        });
+        channel.addEventListener("close",()=>{
+          if(peer===rtcPc){closePeer();report(again)}
+        });
+      }
+      function readRemote(type){
+        try{
+          const remote=JSON.parse(incoming.value.trim());
+          if(remote.type===type&&typeof remote.sdp==="string")return remote
+        }catch{}
+        throw Error(type==="offer"?"Bitte das vollständige Angebot der Leitung einfügen.":"Bitte die vollständige Antwort des Gastes einfügen.")
+      }
+      async function exchange(step){
+        if(busy)return;
+        if(!window.RTCPeerConnection)return report("Nicht verbunden. Dieser Browser unterstützt WebRTC hier nicht.");
+        if(rtcDc?.readyState==="open")return report("Nachrichtenkanal offen. Vor einem neuen Versuch zuerst trennen.");
+        busy=true;
+        try{
+          if(step===3){
+            if(!rtcPc||rtcPc.signalingState!=="have-local-offer")return report("Kein ausstehendes Angebot. Als Leitung mit Schritt 1 beginnen.");
+            const peer=rtcPc;
+            await peer.setRemoteDescription(readRemote("answer"));
+            if(rtcPc!==peer||rtcDc?.readyState==="open")return;
+            const hint="Verbindungsdaten übernommen. Verbindung wird aufgebaut.";
+            report(hint);slow(peer,hint);return
+          }
+          const guest=step===2;
+          const offer=guest?readRemote("offer"):null;
+          const servers=field("iceUrl").value.trim()?[{urls:field("iceUrl").value.trim()}]:[];
+          const peer=new RTCPeerConnection({iceServers:servers});
+          closePeer();rtcPc=peer;disconnect.disabled=false;
+          outgoing.value="";
+          if(!guest)incoming.value="";
+          report(guest?"Gast · Antwort wird erstellt …":"Leitung · Angebot wird erstellt …");
+          peer.onconnectionstatechange=()=>{
+            if(peer!==rtcPc)return;
+            if(["failed","closed"].includes(peer.connectionState)){closePeer();report(again)}
+            else if(peer.connectionState==="disconnected")report("Verbindung unterbrochen. Bei Bedarf trennen und neu beginnen.");
+            else if(peer.connectionState==="connected"&&rtcDc?.readyState==="open")report("Nachrichtenkanal offen · verbunden")
+          };
+          if(guest){
+            peer.ondatachannel=e=>attachChannel(peer,e.channel,true);
+            await peer.setRemoteDescription(offer)
+          }else attachChannel(peer,peer.createDataChannel("spreadsheet-sync"),false);
+          await peer.setLocalDescription(guest?await peer.createAnswer():await peer.createOffer());
+          if(peer.iceGatheringState!=="complete")await new Promise(resolve=>{
+            const finish=()=>{clearTimeout(timer);peer.removeEventListener("icegatheringstatechange",check);resolve()};
+            const check=()=>{if(peer.iceGatheringState==="complete")finish()};
+            const timer=setTimeout(finish,3500);
+            peer.addEventListener("icegatheringstatechange",check);check()
+          });
+          if(rtcPc!==peer)return;
+          outgoing.value=JSON.stringify(peer.localDescription);
+          const hint=guest?"Antwort bereit. An die Leitung zurückgeben und auf Schritt 3 warten.":"Angebot bereit. An den Gast geben, dann die Antwort einfügen und Schritt 3 wählen.";
+          report(hint);slow(peer,hint)
+        }catch(error){
+          const message=error.message.startsWith("Bitte ")?error.message:"Verbindungsdaten oder Servereinstellungen ungültig. Bitte Eingaben prüfen und erneut versuchen.";
+          report("Nicht verbunden. "+message)
+        }finally{busy=false}
+      }
+      create.onclick=()=>{ return exchange(1)};
+      respond.onclick=()=>exchange(2);
+      accept.onclick=()=>exchange(3);
+      disconnect.onclick=()=>{
+        closePeer();outgoing.value=incoming.value="";
+        report(again);(create.disabled?respond:create).focus()
+      }
+    }
     $("#btnShareHash").onclick = async () => {
       const hash = await encodeHashSnapshot(workbook);
       const url = location.origin + location.pathname + hash;

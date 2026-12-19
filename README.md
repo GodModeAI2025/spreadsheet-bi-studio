@@ -4,7 +4,7 @@ Formeln unterstützen etwa SUM(Daten!A1:A3) und Blattnamen in einfachen Anführu
 
 ## Bedienung
 
-Importiere eine CSV-Datei in ein eigenes Blatt oder bearbeite einzelne Zellen. Die Gesamtzeile berechnet die gewählte Aggregation über alle gefilterten Werte. Filter und Hinweise auf nicht auswertbare Zellen beim Export beachten. Die Bedienung mit Tastatur und kleinen Bildschirmen wird durch angepasste Beschriftungen und Rückmeldungen unterstützt.
+Importiere eine CSV-Datei in ein eigenes Blatt oder bearbeite einzelne Zellen. Die Gesamtzeile berechnet die gewählte Aggregation über alle gefilterten Werte. Filter und Hinweise auf nicht auswertbare Zellen beim Export beachten. Nur „Nachrichtenkanal offen“ bestätigt eine aufgebaute Direktverbindung. Für ein neues Angebot zuerst die alte Verbindung beenden. Im lokalen Chromium-Test werden die Daten manuell ohne externen STUN-Server ausgetauscht. Die Bedienung mit Tastatur und kleinen Bildschirmen wird durch angepasste Beschriftungen und Rückmeldungen unterstützt.
 
 ## Lokal öffnen
 
