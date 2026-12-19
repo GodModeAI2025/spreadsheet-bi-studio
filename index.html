@@ -290,7 +290,25 @@
     @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){body>header,header.topbar,dialog{background:var(--surface)!important;backdrop-filter:none!important}dialog::backdrop{background:#15121f}}
     @media (prefers-contrast:more){:root{--edge:currentColor;--sub:var(--ink)}button,input,textarea,select{border:1px solid currentColor!important}}
     @media print{dialog{overflow:visible;max-height:none;max-width:none}}
-</style>
+
+    @media screen {
+      .table-scroll,#rxTableWrap,#pollTableWrap,#respTableWrap {
+        overflow:auto;max-inline-size:100%;min-inline-size:0;overscroll-behavior-inline:contain;
+      }
+      :is(.table-scroll,#rxTableWrap,#pollTableWrap,#respTableWrap) table {
+        table-layout:auto;min-width:max-content;overflow-wrap:normal;word-break:normal;
+      }
+      :is(.table-scroll,#rxTableWrap,#pollTableWrap,#respTableWrap) :is(td,th) {
+        min-width:6em;max-width:28em;overflow-wrap:break-word;word-break:normal;
+      }
+    }
+    @media screen and (max-width:650px){
+      .form-grid{grid-template-columns:minmax(0,1fr)}
+      .form-grid>*{min-width:0}
+      .form-grid .full{grid-column:1/-1}
+      .dlg-foot,.dlg-head{flex-wrap:wrap;gap:8px}
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -393,6 +411,7 @@
     <section id="view-pivot" class="card hidden" aria-label="Pivot-Auswertung">
       <div class="controls-row">
         <div class="field">
+          <label>Summenzeilen in BI und Pivot<select id="pvSkipTotal"><option value="yes">Auslassen</option><option value="no">Einbeziehen</option></select></label>
           <label>Zeilenfilter für BI und Pivot<input id="pvFilter" type="search"></label><label for="pvSheet">Arbeitsblatt</label>
           <select id="pvSheet"></select>
         </div>
@@ -416,7 +435,7 @@
         </div>
         <button id="btnExportPivotCsv" class="btn primary">Pivot als CSV exportieren</button>
       </div>
-      <div style="overflow:auto;">
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Pivot-Auswertung · horizontal blättern">
         <table id="pivotTable" class="data-table"></table>
       </div>
     </section>
@@ -568,6 +587,102 @@
         req.onerror = () => reject(req.error);
       });
     }
+  // Löschmarken gehören in den Snapshot. Sie enthalten keine Texte oder Anhänge.
+  // Nur eine explizite Wiederherstellung erzeugt eine höhere Generation.
+  const conflictKey="spreadsheet-bi-studio:local-conflicts:v1";
+  let conflicts=[];
+  try{const items=JSON.parse(localStorage.getItem(conflictKey));if(Array.isArray(items))conflicts=items}catch{}
+  function showConflicts(){
+    let btn=document.getElementById("syncConflicts");
+    if(!conflicts.length){btn?.remove();return}
+    if(!btn){
+      btn=document.createElement("button");btn.id="syncConflicts";btn.className="btn";
+      btn.onclick=()=>{
+        const d=document.createElement("dialog"),title=document.createElement("h2"),explain=document.createElement("p");
+        title.textContent="Lokal gesicherte Bearbeitungen";
+        explain.textContent="Diese Einträge wurden gleichzeitig gelöscht und bearbeitet. Sie bleiben aus der gemeinsamen Ansicht entfernt. Die Kopien sind nur in diesem Browser verfügbar.";
+        d.style.padding="18px";d.append(title,explain);
+        for(const entry of conflicts){
+          const details=document.createElement("details"),summary=document.createElement("summary"),pre=document.createElement("pre");
+          summary.textContent=(entry.row.title||entry.row.name||entry.row.id)+" · "+new Date(entry.at).toLocaleString("de-DE");
+          pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";
+          pre.textContent=JSON.stringify(entry.row,null,2);details.append(summary,pre);d.append(details)
+        }
+        const action=(label,fn)=>{const a=document.createElement("button");a.textContent=label;a.className="btn";a.onclick=fn;d.append(a)};
+        action("Kopien als JSON sichern",()=>{
+          const a=document.createElement("a");
+          a.download="spreadsheet-bi-studio-konflikte.json";a.href=URL.createObjectURL(new Blob([JSON.stringify(conflicts,null,2)],{type:"application/json"}));
+          a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+        });
+        action("Lokale Kopien löschen",()=>{
+          if(!confirm("Alle lokalen Konfliktkopien löschen?"))return;
+          try{localStorage.removeItem(conflictKey)}catch{}
+          conflicts=[];showConflicts();d.close()
+        });
+        action("Schließen",()=>d.close());d.onclose=()=>d.remove();document.body.append(d);d.showModal()
+      };
+      (document.querySelector("header")||document.body).append(btn)
+    }
+    btn.textContent="Konfliktkopien ("+conflicts.length+")"
+  }
+  showConflicts();
+  const versionTime=x=>Number(x.updatedAt)||Date.parse(x.updatedAt)||Number(x.createdAt)||0;
+  function keepConflict(scope,row){
+    if(conflicts.some(x=>x.scope===scope&&x.row.id===row.id&&JSON.stringify(x.row)===JSON.stringify(row)))return;
+    conflicts.push({scope,at:Date.now(),row:structuredClone(row)});
+    try{localStorage.setItem(conflictKey,JSON.stringify(conflicts))}catch{
+      alert("Konfliktkopie nur in diesem Tab. Bitte jetzt über „Konfliktkopien“ als JSON sichern.")
+    }
+    showConflicts()
+  }
+  function removal(data,scope,row,removed=true){
+    if(!row)return;
+    const marks=data.removals??=[];
+    const prior=marks.find(x=>x.scope===scope&&x.id===row.id);
+    const op={scope,id:row.id,seq:(prior?.seq||0)+1,op:uid(),removed,seen:versionTime(row)};
+    if(prior)Object.assign(prior,op);else marks.push(op)
+  }
+  function recordChanges(before,after,scopes){
+    after.removals=structuredClone(before.removals||[]);
+    for(const scope of scopes){
+      const ids=new Set(after[scope].map(x=>x.id));
+      for(const row of before[scope])if(!ids.has(row.id))removal(after,scope,row);
+      for(const mark of after.removals){
+        if(mark.scope===scope&&mark.removed&&ids.has(mark.id))removal(after,scope,after[scope].find(x=>x.id===mark.id),false)
+      }
+    }
+  }
+  function applyRemovals(local,remote,scopes){
+    const ops=new Map(),key=(s,id)=>s+"/"+id;
+    let count=0;
+    for(const source of [local,remote]){
+      for(const m of Array.isArray(source?.removals)?source.removals:[]){
+        if(!m||!scopes.includes(m.scope)||typeof m.id!=="string"||!Number.isSafeInteger(m.seq)||m.seq<1||
+          typeof m.op!=="string"||typeof m.removed!=="boolean"||!Number.isFinite(m.seen))continue;
+        const id=key(m.scope,m.id),old=ops.get(id);
+        if(!old||m.seq>old.seq||m.seq===old.seq&&(m.removed!==old.removed?m.removed:m.op>old.op)){
+          ops.set(id,{scope:m.scope,id:m.id,seq:m.seq,removed:m.removed,op:m.op,seen:m.seen});
+          if(source===remote)count++
+        }
+      }
+    }
+    const marks=Array.from(ops.values());
+    const filter=data=>{
+      const copy={...data,removals:marks};
+      for(const scope of scopes)if(Array.isArray(copy[scope])){
+        copy[scope]=copy[scope].filter(row=>{
+          const mark=ops.get(key(scope,row?.id));
+          if(!mark?.removed)return true;
+          if(data===local){count++;if(versionTime(row)>mark.seen)keepConflict(scope,row)}
+          return false
+        })
+      }
+      return copy
+    };
+    const ours=filter(local),theirs=filter(remote);
+    return {ours,theirs,count}
+  }
+
     let writeFailed=false;
     function writeResult(ok){
       writeFailed=!ok;
@@ -1062,6 +1177,7 @@
           const s = activeSheet();
           if (!confirm('Arbeitsblatt "' + s.name + '" wirklich löschen?')) return;
           pushUndo();
+          removal(workbook,"sheets",s);
           workbook.sheets = workbook.sheets.filter(x => x.id !== s.id);
           workbook.activeSheetId = workbook.sheets[0].id;
           markDirty(); renderAll();
@@ -1198,7 +1314,10 @@
 
     function filtered(sheet){
       const {headers,rows}=extractSheetTable(sheet),q=$("#biFilter").value.trim().toLowerCase();
-      return {headers,rows:q?rows.filter(row=>row.some(v=>String(v).toLowerCase().includes(q))):rows}
+      const skip=$("#biSkipTotal").value==="yes";
+      return {headers,rows:rows.filter(row=>
+        !(skip&&/^(gesamt|summe|durchschnitt|mittelwert|maximum|minimum|total)$/i.test(String(row[0]).trim()))&&
+        (!q||row.some(v=>String(v).toLowerCase().includes(q))))}
     }
     for(const id of ["biFilter","pvFilter"])$("#"+id).oninput=e=>{
       $("#biFilter").value=$("#pvFilter").value=e.target.value;
@@ -1232,7 +1351,7 @@
       const items = [];
       for (const r of rows) {
         const label = String(r[lblIdx] ?? "").trim();
-        const num = typeof r[valIdx] === "number" ? r[valIdx] : parseFloat(String(r[valIdx] ?? "").replace(",", "."));
+        const num=Number.isFinite(r[valIdx])?r[valIdx]:NaN;
         if (!label || Number.isNaN(num)) continue;
         if (skipTotal && /^(gesamt|summe|durchschnitt|mittelwert|maximum|minimum|total)$/i.test(label)) continue;
         items.push({ label, value: num });
@@ -1373,6 +1492,15 @@
       renderPivot();
     }
 
+    function aggregate(list,mode){
+      if(mode==="COUNT")return list.length;
+      if(!list.length)return mode==="SUM"?0:null;
+      if(mode==="MIN")return list.reduce((a,b)=>Math.min(a,b));
+      if(mode==="MAX")return list.reduce((a,b)=>Math.max(a,b));
+      const sum=list.reduce((a,b)=>a+b,0);
+      return mode==="AVG"?sum/list.length:sum
+    }
+
     function renderPivot() {
       const sheet = workbook.sheets.find(s => s.id === $("#pvSheet").value) || workbook.sheets[0];
       const gIdx = parseInt($("#pvGroupCol").value || "1", 10);
@@ -1382,35 +1510,27 @@
 
       const groups = new Map();
       for (const r of rows) {
-        const key = String(r[gIdx] ?? "").trim();
-        const num = typeof r[vIdx] === "number" ? r[vIdx] : parseFloat(String(r[vIdx] ?? "").replace(",", "."));
-        if (!key || Number.isNaN(num)) continue;
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(num);
+        const key=String(r[gIdx]??"").trim()||"(Leer)";
+        const num=r[vIdx];
+        if(!Number.isFinite(num))continue;
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(num)
       }
-
-      const out = [];
-      for (const [k, list] of groups.entries()) {
-        let res = 0;
-        if (agg === "SUM") res = list.reduce((a, b) => a + b, 0);
-        else if (agg === "AVG") res = list.reduce((a, b) => a + b, 0) / list.length;
-        else if (agg === "COUNT") res = list.length;
-        else if (agg === "MAX") res = Math.max(...list);
-        else if (agg === "MIN") res = Math.min(...list);
-        out.push({ key: k, count: list.length, value: res });
-      }
-      out.sort((a, b) => b.value - a.value);
-      lastPivotRows = out;
-      const total = out.reduce((a, b) => a + b.value, 0) || 1;
+      const values=Array.from(groups.values()).flat();
+      const out=Array.from(groups,([key,list])=>({key,count:list.length,value:aggregate(list,agg)}));
+      out.sort((a,b)=>b.value-a.value);
+      const total=aggregate(values,agg);
+      lastPivotRows=[...out,{key:"Gesamt",count:values.length,value:total}];
+      const byValue=agg==="SUM"&&values.every(x=>x>=0)&&total>0;
       const gName = headers[gIdx] ? headers[gIdx].name : "Gruppe";
       const vName = headers[vIdx] ? headers[vIdx].name : "Wert";
 
-      let html = '<thead><tr><th>' + escapeHtml(gName) + '</th><th class="num">Einträge</th><th class="num">' + agg + ' (' + escapeHtml(vName) + ')</th><th class="num">Anteil</th><th>Verteilung</th></tr></thead><tbody>';
+      let html = '<thead><tr><th>' + escapeHtml(gName) + '</th><th class="num">Einträge</th><th class="num">' + agg + ' (' + escapeHtml(vName) + ')</th><th class="num">Anteil '+(byValue?'am Wert':'an Einträgen')+'</th><th>Verteilung</th></tr></thead><tbody>';
       for (const row of out) {
-        const pct = Math.max(0, row.value) / total;
+        const pct=byValue?row.value/total:row.count/values.length;
         html += '<tr><td>' + escapeHtml(row.key) + '</td><td class="num">' + row.count + '</td><td class="num">' + fmtDE.format(row.value) + '</td><td class="num">' + fmtPct.format(pct) + '</td><td><div class="bar-track"><div class="bar-fill" style="width:' + (pct * 100).toFixed(1) + '%"></div></div></td></tr>';
       }
-      html += '<tr class="total-row"><td>Gesamt</td><td class="num">' + out.reduce((a, b) => a + b.count, 0) + '</td><td class="num">' + fmtDE.format(out.reduce((a, b) => a + b.value, 0)) + '</td><td class="num">100 %</td><td></td></tr></tbody>';
+      html+='<tr class="total-row"><td>Gesamt</td><td class="num">'+values.length+'</td><td class="num">'+(total===null?'—':fmtDE.format(total))+'</td><td class="num">'+(values.length?'100 %':'—')+'</td><td></td></tr></tbody>';
       $("#pivotTable").innerHTML = html;
     }
 
@@ -1624,7 +1744,13 @@
 
     function mergeWorkbooks(incoming) {
       if (!incoming || !Array.isArray(incoming.sheets)||incoming.sheets.some(sh=>!sh||!sh.cells||typeof sh.name!=="string"||!Number.isInteger(sh.rows)||!Number.isInteger(sh.cols)||sh.rows*sh.cols>300000)) return 0;
-      let merged = 0;
+      const sync=applyRemovals(workbook,incoming,["sheets"]);
+      if(!sync.ours.sheets.length&&!sync.theirs.sheets.length){
+        toast("Alle Blätter gleichzeitig gelöscht. Bitte beide Arbeitsmappen sichern.");return 0
+      }
+      Object.assign(workbook,sync.ours);
+      incoming=sync.theirs;
+      let merged=sync.count;
       const title=incoming.titleEdit,prior=workbook.titleEdit;
       if(typeof incoming.title==="string"&&Array.isArray(title)&&Number.isFinite(title[0])&&
         (!prior||title[0]>prior[0]||title[0]===prior[0]&&title[1]>prior[1])){
@@ -1654,6 +1780,9 @@
           local.updatedAt = Math.max(local.updatedAt || 0, sh.updatedAt || Date.now());
           merged++;
         }
+      }
+      if(!workbook.sheets.some(s=>s.id===workbook.activeSheetId)){
+        workbook.activeSheetId=workbook.sheets[0].id;selected={row:0,col:0}
       }
       workbook.updatedAt = Date.now();
       saveToStorage(workbook);
@@ -1754,6 +1883,7 @@
           if(JSON.stringify(sh.cells[addr])!==JSON.stringify(prev.cells[addr]))sh.edits[addr]=tick(prev.edits?.[addr])
         }
       }
+      recordChanges(workbook,restored,["sheets"]);
       workbook=restored
     }
     $("#btnUndo").onclick = () => {
@@ -1780,14 +1910,18 @@
       importCsvIntoNewSheet(file.name, text);
     };
 
-    ["#biSheet", "#biLabelCol", "#biValueCol", "#biChartType", "#biSkipTotal"].forEach(s => {
+    for(const id of ["biSkipTotal","pvSkipTotal"])$("#"+id).onchange=e=>{
+      $("#biSkipTotal").value=$("#pvSkipTotal").value=e.target.value;
+      if(activeView==="bi")renderBi();else renderPivot()
+    };
+    ["#biSheet", "#biLabelCol", "#biValueCol", "#biChartType"].forEach(s => {
       $(s).onchange = () => s === "#biSheet" ? populateBiControls() : renderBi();
     });
     ["#pvSheet", "#pvGroupCol", "#pvValCol", "#pvAgg"].forEach(s => {
       $(s).onchange = () => s === "#pvSheet" ? populatePivotControls() : renderPivot();
     });
     $("#btnExportPivotCsv").onclick = () => {
-      const lines = ["Gruppe;Anzahl;Wert", ...lastPivotRows.map(r => r.key + ";" + r.count + ";" + String(r.value).replace(".", ","))];
+      const lines = ["Gruppe;Anzahl;Wert", ...lastPivotRows.map(r=>'"'+r.key.replaceAll('"','""')+'";'+r.count+';'+(r.value===null?'':String(r.value).replace(".",",")))];
       downloadFile("pivot-auswertung.csv", "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8");
     };
 
@@ -1883,7 +2017,12 @@
   (() => {
     const register=(name,description,execute,schema={},readOnlyHint=true)=>{
       const inputSchema={type:'object',properties:schema,additionalProperties:false,required:Object.keys(schema)};
-      const props={description,inputSchema,annotations:{readOnlyHint}};
+      const fields={"get_sheet_overview": ["sheets", "cells"]}[name];
+      const properties=Object.fromEntries(fields.map(key=>[key,
+        ["requested","valid"].includes(key)?{type:"boolean"}:{type:"integer",minimum:0}
+      ]));
+      const outputSchema={type:"object",properties,required:fields,additionalProperties:false};
+      const props={description,inputSchema,outputSchema,annotations:{readOnlyHint}};
       try {
         const registered=typeof window.toolManager?.registerTool==='function'
           ? window.toolManager.registerTool({name,naturalLanguageProperties:{...props,title:description},execute})

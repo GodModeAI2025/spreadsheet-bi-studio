@@ -33,3 +33,9 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Titel und Formatänderungen erhalten eigene Änderungsstände. Zurückgenommene Zellen senden eine neue Version. Der Test ändert den Titel zwischen zwei Tabs und über WebRTC und prüft das Rückgängigmachen und Wiederholen einer Zelländerung.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Pivot-Gesamtwerte aus den gefilterten Daten berechnen
+
+Die WebMCP-Registrierung beschreibt Eingabe und Ausgabe. Testdoubles prüfen beide API-Profile, Vorrang bei gleichzeitiger Verfügbarkeit und Betrieb ohne Schnittstelle. Löschmarken verhindern das Wiederauftauchen beim Abgleich mit einem älteren Stand. Tabellen lassen sich lokal horizontal bewegen und bekommen ausreichend breite Zellen. Die Aggregation erfolgt für jede Gruppe und für die Gesamtheit auf den gefilterten Quellwerten. Der CSV-Export enthält den Gesamtwert.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
