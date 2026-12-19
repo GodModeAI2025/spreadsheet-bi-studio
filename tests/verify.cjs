@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'offline-test-')),src=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8'),file=path.join(dir,'index.html'),url=pathToFileURL(file).href
 const errors=[],requests=[]
-const hooks='get book(){return workbook},evaluateSheet,parseCsvText,extractSheetTable,setCellValue,activeSheet,attach:setupRtcChannel'
+const hooks='get book(){return workbook},evaluateSheet,renameSheet,parseCsvText,extractSheetTable,setCellValue,activeSheet,attach:setupRtcChannel'
 const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
 assert.ok(cut>0)
 fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
@@ -57,6 +57,15 @@ async function main(engine){
  const first=extractSheetTable(a).rows.map(r=>r[0]);b.cells.A1.raw='35'
  return [first,evaluateSheet(a).evalCell('A2').value,parseCsvText('A,B,C\n"C\n""D""",,2')]
  }),[[24,25,24.5,24,25,2,-1.3,'#ZIRKEL!','#ZIRKEL!','#FEHLER!'],39,[['A','B','C'],['C\n"D"','','2']]])
+ assert.deepEqual(await p.evaluate(()=>{
+   const {book,evaluateSheet,renameSheet,parseCsvText}=testApi
+   const [a,b]=book.sheets
+   a.cells.B1={raw:"=IF(1,IF(0,B1,A2),1/0)"}
+   a.cells.B2={raw:'=WENN(0;1/0;"Daten 2!A1")'}
+   a.cells.B3={raw:"=IF(1,1/0,3)"}
+   renameSheet(b,"Daten '24")
+   return ['A2','B1','B2','B3'].map(k=>evaluateSheet(a).evalCell(k).value).concat([parseCsvText('"a;b;c",d\n1,2')])
+ }),[39,39,'Daten 2!A1','#DIV/0!',[['a;b;c','d'],['1','2']]])
  await p.reload();await p.waitForTimeout(180);await p.evaluate(()=>testApi.setCellValue(1,2,'35'))
  await click('[data-view=bi]');assert.ok(await p.locator('#chartSvgHost svg').count())
  await click('[data-view=pivot]');assert.ok((await txt('#pivotTable')).length>10)
