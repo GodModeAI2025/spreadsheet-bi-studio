@@ -353,14 +353,14 @@
           <span class="fx-label">fx</span>
           <input id="formulaInput" class="fx-input" type="text" placeholder="Wert oder Formel eingeben, z. B. =SUM(C2:C13)" aria-label="Formelleiste">
         </div>
-        <button class="btn sm" data-fn="=SUM()">SUM</button>
-        <button class="btn sm" data-fn="=AVG()">AVG</button>
-        <button class="btn sm" data-fn="=IF(,,)">IF</button>
+        <button class="btn sm" data-fn="=SUM()" aria-label="SUM · Summe einfügen" title="Summe einfügen">SUM</button>
+        <button class="btn sm" data-fn="=AVG()" aria-label="AVG · Durchschnitt einfügen" title="Durchschnitt einfügen">AVG</button>
+        <button class="btn sm" data-fn="=IF(,,)" aria-label="IF · Wenn-Bedingung einfügen" title="Wenn-Bedingung einfügen">IF</button>
         <span class="toolbar-sep"></span>
-        <button id="fmtBold" class="btn sm fmt-btn" title="Fett"><strong>B</strong></button>
-        <button id="fmtCurrency" class="btn sm fmt-btn" title="Währung (€)">€</button>
-        <button id="fmtPercent" class="btn sm fmt-btn" title="Prozent (%)">%</button>
-        <button id="fmtNumber" class="btn sm fmt-btn" title="Zahl">123</button>
+        <button id="fmtBold" class="btn sm fmt-btn" title="Fett">Fett</button>
+        <button id="fmtCurrency" class="btn sm fmt-btn" title="Währung (€)">Euro</button>
+        <button id="fmtPercent" class="btn sm fmt-btn" title="Prozent (%)">Prozent</button>
+        <button id="fmtNumber" class="btn sm fmt-btn" title="Zahl">Zahl</button>
         <span class="toolbar-sep"></span>
         <button id="btnAddRow" class="btn sm">+ Zeile</button>
         <button id="btnAddCol" class="btn sm">+ Spalte</button>
@@ -1260,6 +1260,7 @@
       $("#fmtCurrency").classList.toggle("active", fmt.type === "currency");
       $("#fmtPercent").classList.toggle("active", fmt.type === "percent");
       $("#fmtNumber").classList.toggle("active", fmt.type === "number");
+      $$(".fmt-btn").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.classList.contains("active"))));
     }
 
     function setCellValue(r, c, rawVal) {
