@@ -89,3 +89,7 @@ Die Beschriftung der Achsen berücksichtigt die Textbreite. Breite Diagramme las
 ## Lokale Zelländerungen beim Wechsel in den zweiten Tab übernehmen
 
 Das zweite Fenster zeigt nach einer Änderung von C2 die gespeicherte Eingabe. Die Prüfung vergleicht sie im Raster und im heruntergeladenen JSON. Beide Browser öffnen die App direkt als Datei und an einem vollständig lokal abgefangenen gemeinsamen HTTPS-Ursprung.
+
+### Breite und hohe Blätter
+
+Die Dateiprobe in beiden Engines importiert 53 Spalten, eine erst später belegte Spalte BA, eine Leerzeile, ein älteres Backup mit BA bei nominell 52 Spalten und eine Datei mit 201 Zeilen. Sie vergleicht Zellanzeige, Formel, Datenquelle von BI und Pivot, CSV-Download, Wiederimport und erneutes Öffnen. Die letzten zulässigen Positionen CV und Zeile 3000 sperren die jeweilige Vergrößerung. CSV mit 101 Spalten bzw. 3001 Zeilen sowie ungültige JSON-Dateien beim Ersetzen und Zusammenführen lassen die Arbeitsmappe unverändert. Ein synthetisches Paste-Ereignis mit Tabulatoren prüft das Einfügen an der rechten Grenze, die vollständige Ablehnung darüber und beide Pfeiltasten der Werkzeugleiste per Eingabetaste. Es greift nicht auf die Systemzwischenablage zu.

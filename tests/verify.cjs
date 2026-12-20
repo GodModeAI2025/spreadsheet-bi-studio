@@ -62,6 +62,88 @@ async function main(engine){
   return p
  }
  try{
+ {
+  const p=await page()
+  p.setDefaultTimeout(13000)
+  p.removeAllListeners('dialog');p.on('dialog',d=>d.accept())
+  const file=async(id,text,ok=true)=>{
+   if(!await p.isVisible('#dataDialog'))await p.click('#btnData')
+   const csv=id==='fileCsvImport'
+   await p.setInputFiles('#'+id,{name:csv?'Tabelle.csv':'Mappe.json',mimeType:csv?'text/csv':'application/json',buffer:Buffer.from(text)})
+   if(ok)await p.locator('#dataDialog').waitFor({state:'hidden'})
+   else {
+    await p.locator('#dataDialog .dialog-notice').filter({hasText:'3000 Zeilen und 100 Spalten'}).waitFor()
+    await p.keyboard.press('Escape')
+   }
+  }
+  const csv=async()=>{
+   await p.click('#btnData')
+   const [f]=await Promise.all([p.waitForEvent('download'),p.click('#btnExportCsv')])
+   const text=fs.readFileSync(await f.path(),'utf8')
+   await p.keyboard.press('Escape');return text
+  }
+  const value=async(r,c)=>p.innerText('td[data-r="'+(r-1)+'"][data-c="'+(c-1)+'"]')
+  const book=()=>p.evaluate(()=>JSON.stringify(testApi.book))
+  const row=(n,last)=>Array(n-1).fill('x').concat(last).join(';')
+  await file('fileCsvImport',row(53,'Feld53')+'\r\n'+row(53,'BA-Ende'))
+  assert.equal(await value(2,53),'BA-Ende')
+  const out=await csv()
+  assert.match(out,/;Feld53\n/);assert.match(out,/;BA-Ende$/);assert.doesNotMatch(out,/#REF!/)
+  const legacy=JSON.parse(await book())
+  legacy.sheets.at(-1).cols=52
+  await file('fileJsonReplace',JSON.stringify(legacy))
+  assert.equal(await value(1,53),'Feld53')
+  await p.waitForTimeout(500);await p.reload();await p.waitForFunction(()=>testApi.activeSheet().cells.BA2)
+  assert.equal(await value(2,53),'BA-Ende')
+  await p.click('#btnAddCol');assert.equal(await value(2,53),'BA-Ende')
+  await file('fileCsvImport',out)
+  assert.equal(await value(2,53),'BA-Ende')
+  await file('fileCsvImport','Spalte;Menge\r\n\r\n'+row(53,'17'))
+  assert.equal(await value(3,53),'17')
+  assert.deepEqual(await p.evaluate(()=>{
+   const {extractSheetTable,activeSheet,evaluateSheet,setCellValue}=testApi
+   setCellValue(3,0,'=SUM(BA2:BA3)')
+   const sheet=activeSheet()
+   return [extractSheetTable(sheet).rows[0][52],evaluateSheet(sheet).evalCell('A4').value,evaluateSheet(sheet).evalCell('CW1').error]
+  }),[17,17,'#REF!'])
+  await file('fileCsvImport',Array.from({length:201},(_,i)=>'Zeile;Ende-'+(i+1)).join('\r\n'))
+  await p.click('#btnAddRow');assert.equal(await value(201,2),'Ende-201')
+  await file('fileCsvImport',row(100,'CV-Ende'))
+  assert.equal(await value(1,100),'CV-Ende');assert.ok(await p.isDisabled('#btnAddCol'))
+  assert.match(await p.innerText('#sizeHint'),/Spaltenlimit/)
+  const paste=text=>p.evaluate(text=>{
+   const event=new Event('paste',{bubbles:true,cancelable:true})
+   Object.defineProperty(event,'clipboardData',{value:{getData:()=>text}})
+   document.querySelector('#gridShell').dispatchEvent(event)
+  },text)
+  await p.click('td[data-r="0"][data-c="98"]')
+  await paste('71\t=CU1+1');assert.equal(await value(1,100),'72')
+  for(const [name,want] of [['Rückgängig','CV-Ende'],['Wiederholen','72']]){
+   const btn=p.getByRole('button',{name,exact:true})
+   assert.equal(await btn.locator('svg').getAttribute('width'),'20')
+   await btn.press('Enter');assert.equal(await value(1,100),want)
+  }
+  await p.waitForTimeout(550)
+  const saved=await book()
+  await paste('1\t2\t3');assert.equal(await book(),saved)
+  await file('fileCsvImport','A;B\n'+row(101,'CW'),false)
+  await file('fileCsvImport','x\n'.repeat(3001),false)
+  for(const id of ['fileJsonReplace','fileJsonMerge']){
+   const over=JSON.parse(saved)
+   over.sheets[0].cells.A1={raw:'unzulässig'}
+   over.sheets.at(-1).cells.CW1={raw:'unzulässig'}
+   await file(id,JSON.stringify(over),false)
+   delete over.sheets.at(-1).cells.CW1;over.sheets.at(-1).rows=3001
+   await file(id,JSON.stringify(over),false)
+  }
+  assert.equal(await book(),saved)
+  await file('fileCsvImport','x\n'.repeat(2999)+'Ende')
+  assert.equal(await value(3000,1),'Ende');assert.ok(await p.isDisabled('#btnAddRow'))
+  assert.match(await p.innerText('#sizeHint'),/Zeilenlimit/)
+  await p.waitForTimeout(650);await p.reload();await p.waitForFunction(()=>testApi.activeSheet().rows===3000)
+  assert.equal(await value(3000,1),'Ende')
+  await p.context().close()
+ }
  await twoWindows(browser,url,src,fileAction)
  if(engine==='chromium'){
   const leader=await page('rtc'),visitor=await page('rtc')
