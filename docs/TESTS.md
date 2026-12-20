@@ -85,3 +85,7 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 ## Kategorien am Diagrammrand vollständig lesbar machen
 
 Die Beschriftung der Achsen berücksichtigt die Textbreite. Breite Diagramme lassen sich lokal verschieben. Tests prüfen Randwerte, längere Kategorien und die Pfeiltasten nach einem Größenwechsel.
+
+## Lokale Zelländerungen beim Wechsel in den zweiten Tab übernehmen
+
+Das zweite Fenster zeigt nach einer Änderung von C2 die gespeicherte Eingabe. Die Prüfung vergleicht sie im Raster und im heruntergeladenen JSON. Beide Browser öffnen die App direkt als Datei und an einem vollständig lokal abgefangenen gemeinsamen HTTPS-Ursprung.

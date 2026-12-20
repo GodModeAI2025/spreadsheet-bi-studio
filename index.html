@@ -729,6 +729,38 @@
       return false
     }
     window.addEventListener("beforeunload",e=>{if(writeFailed){e.preventDefault();e.returnValue=""}});
+    // Manche Browser teilen bei file: den lokalen Speicher ohne Kanalzustellung.
+    // Es wird nur eine Änderungskennung abgelegt, keine zweite Kopie des Bestands.
+    const fileKey="spreadsheet-bi-studio:change:"+location.pathname;
+    const fileTab=Math.random().toString(36).slice(2);
+    let readActive=false,lastRead="";
+    function announceFile(){
+      if(location.protocol!=="file:"||(false))return;
+      try{localStorage.setItem(fileKey+":"+(""),fileTab+":"+Date.now()+":"+Math.random())}catch{}
+    }
+    async function readFileChanges(){
+      if(location.protocol!=="file:"||readActive||(false))return;
+      const key=fileKey+":"+("");
+      let marker;
+      try{marker=localStorage.getItem(key)}catch{return}
+      if(!marker||marker===lastRead||marker.startsWith(fileTab+":"))return;
+      readActive=true;
+      try{
+        const applied=await (async()=>{
+          if(replacing)return false;
+          const saved=await loadFromStorage();
+          if(!saved||replacing)return false;
+          if(mergeWorkbooks(saved,workbook,false))renderAll();
+        })();
+        if(applied!==false)lastRead=marker
+      }catch{lastRead=marker;toast("Lokale Arbeitsmappe konnte nicht abgeglichen werden.")}finally{readActive=false}
+    }
+    function watchFile(){
+      if(location.protocol!=="file:"||(false))return;
+      window.addEventListener("focus",readFileChanges);
+      document.addEventListener("visibilitychange",()=>{if(!document.hidden)readFileChanges()});
+      setInterval(()=>{if(!document.hidden)readFileChanges()},800)
+    }
     async function saveToStorage(data,replace=false){
       const backup=LS_KEY,recovery=backup+":recovery";
       let db,old;
@@ -748,11 +780,11 @@
           }
         });
         try{if(old&&localStorage.getItem(recovery)===old)localStorage.removeItem(recovery)}catch{}
-        return writeResult(true)
+        announceFile();return writeResult(true)
       }catch{
         try{
           localStorage.setItem(recovery,JSON.stringify(data));
-          return writeResult(true)
+          announceFile();return writeResult(true)
         }catch{return writeResult(false)}
       }finally{db?.close()}
     }
@@ -2273,7 +2305,7 @@
         const saved = await loadFromStorage();
         if (saved && Array.isArray(saved.sheets) && saved.sheets.length) workbook = saved;
       }
-      renderAll();
+      renderAll();watchFile();
     })();
 
 
