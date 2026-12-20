@@ -316,6 +316,12 @@
 
       .cell-editor{background:var(--surface)}
     @media print{#cellChoices,.cell-editor{display:none!important}}
+      #chartHint{display:none}
+    @media screen and (max-width:1080px){
+      #chartSvgHost{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+      #chartSvgHost svg{min-width:880px}
+      #chartHint{display:block;color:var(--sub);font-size:13px}
+    }
   </style>
 </head>
 <body>
@@ -414,7 +420,8 @@
       <div id="kpiGrid" class="kpi-grid"></div>
       <div id="chartStage" class="chart-stage">
         <div id="chartTooltip" class="chart-tooltip"></div>
-        <div id="chartSvgHost"></div>
+        <div id="chartSvgHost" tabindex="0" role="region" aria-label="Diagramm · bei Bedarf horizontal scrollen"></div>
+        <p id="chartHint">Für weitere Werte horizontal wischen oder im Diagramm die Pfeiltasten verwenden.</p>
       </div>
     </section>
 

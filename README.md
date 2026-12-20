@@ -14,6 +14,8 @@ Der Zelleditor schützt laufende Eingaben beim Abgleich. Nach Löschung des Blat
 
 Einzelklick markiert eine Zelle, Doppelklick oder F2 öffnet die Eingabe. Über die Formelleiste lässt sich eine angetippte Zelle auch direkt bearbeiten. Enter übernimmt, Escape bricht ab.
 
+Kategorien und Legenden behalten auf kleinen Bildschirmen ihre Größe. Der Diagrammbereich lässt sich per Tastatur oder Wischgeste horizontal verschieben.
+
 ## Lokal öffnen
 
 Die Datei `index.html` herunterladen und direkt in einem aktuellen Browser öffnen. Für den Start wird kein Server benötigt. Die Browserdaten hängen vom Profil und vom Speicherort ab. Dateistart und Website können getrennte Bestände haben. Vor einem Browserwechsel wichtige Daten separat sichern.

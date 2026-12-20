@@ -310,6 +310,14 @@ async function main(engine){
  await mouse.setViewportSize({width:320,height:820})
  await cellAt(9).click();await mouse.fill('#formulaInput','57201');await mouse.press('#formulaInput','Enter')
  assert.equal(await mouse.evaluate(()=>testApi.activeSheet().cells.C10.raw),'57201')
+ await mouse.click('[data-view=bi]')
+ for(const mode of ['bar','line','donut']){
+  await mouse.selectOption('#biChartType',mode)
+  assert.ok(await mouse.locator('#chartSvgHost').evaluate(el=>{
+   const text=el.querySelector('text')
+   return document.documentElement.scrollWidth<=innerWidth+1&&el.scrollWidth>el.clientWidth&&text.getBoundingClientRect().height>10
+  }))
+ }
  await mouse.context().close()
  const linkSource=await page()
  await linkSource.fill('#workbookTitle','Linkprobe')
