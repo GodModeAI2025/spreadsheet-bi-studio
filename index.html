@@ -316,12 +316,12 @@
 
       .cell-editor{background:var(--surface)}
     @media print{#cellChoices,.cell-editor{display:none!important}}
-      #chartHint{display:none}
-    @media screen and (max-width:1080px){
+    #chartHint{color:var(--sub);font-size:13px}
+    @media screen {
       #chartSvgHost{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
-      #chartSvgHost svg{min-width:880px}
-      #chartHint{display:block;color:var(--sub);font-size:13px}
+      #chartSvgHost svg{min-width:var(--diagrammbreite,880px)}
     }
+    @media print{#chartHint{display:none}}
   </style>
 </head>
 <body>
@@ -420,8 +420,8 @@
       <div id="kpiGrid" class="kpi-grid"></div>
       <div id="chartStage" class="chart-stage">
         <div id="chartTooltip" class="chart-tooltip"></div>
-        <div id="chartSvgHost" tabindex="0" role="region" aria-label="Diagramm · bei Bedarf horizontal scrollen"></div>
-        <p id="chartHint">Für weitere Werte horizontal wischen oder im Diagramm die Pfeiltasten verwenden.</p>
+        <div id="chartSvgHost" tabindex="0" aria-describedby="chartHint" role="region" aria-label="Diagramm · bei Bedarf horizontal scrollen"></div>
+        <p id="chartHint" hidden>Für weitere Werte horizontal wischen oder im Diagramm die Pfeiltasten verwenden.</p>
       </div>
     </section>
 
@@ -1488,6 +1488,21 @@
       el.hidden=!parts.length;
       el.textContent=parts.length?"Teilergebnis · Ausgeschlossen · "+parts.join(" · "):""
     }
+    const diagram=$("#chartSvgHost");
+    function chartHint(){
+      $("#chartHint").hidden=diagram.scrollWidth<=diagram.clientWidth+1;
+    }
+    new ResizeObserver(chartHint).observe(diagram);
+    diagram.addEventListener("keydown",event=>{
+      if(event.target!==diagram||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return;
+      const end=diagram.scrollWidth-diagram.clientWidth;
+      if(end<=1)return;
+      const step=Math.max(48,Math.floor(diagram.clientWidth/3));
+      const target={ArrowRight:diagram.scrollLeft+step,ArrowLeft:diagram.scrollLeft-step,Home:0,End:end};
+      if(!Object.hasOwn(target,event.key))return;
+      event.preventDefault();
+      diagram.scrollLeft=Math.max(0,Math.min(end,target[event.key]));
+    });
     function renderBi() {
       const sheet = workbook.sheets.find(s => s.id === $("#biSheet").value) || workbook.sheets[0];
       const lblIdx = parseInt($("#biLabelCol").value || "0", 10);
@@ -1510,7 +1525,7 @@
       const kpiHost = $("#kpiGrid");
       if (!items.length) {
         kpiHost.innerHTML = '<div class="kpi-card"><div class="kpi-label">Hinweis</div><div class="kpi-val" style="font-size:16px;">Keine numerischen Daten in der gewählten Spalte</div></div>';
-        $("#chartSvgHost").innerHTML = "";
+        diagram.replaceChildren();chartHint();
         return;
       }
       const sum = items.reduce((a, b) => a + b.value, 0);
@@ -1526,7 +1541,20 @@
         '<div class="kpi-card"><div class="kpi-label">Minimum</div><div class="kpi-val">' + fmtDE.format(minItem.value) + '</div><div class="kpi-sub">' + escapeHtml(minItem.label) + '</div></div>';
 
       const palette = ["#613bd6", "#12624e", "#6b45e7", "#2b8a6e", "#8f70f0", "#ab2450", "#4a29b7", "#3d9970"];
-      const W = 880, H = 330, pad = { top: 28, right: 24, bottom: 56, left: 74 };
+      // Volle Kategorien mit Platz an beiden Enden. Bei sehr langen Werten bleibt
+      // die ungekürzte Zuordnung auch ohne Maus in der Liste unter der Grafik.
+      const ctx=document.createElement("canvas").getContext("2d");
+      ctx.font="13px "+getComputedStyle(diagram).fontFamily;
+      const width=text=>Math.ceil(ctx.measureText(text).width);
+      const captions=items.map((it,i)=>width(it.label)>420?"Nr. "+(i+1):it.label);
+      const sizes=captions.map(width);
+      const line=chartType==="line",ring=chartType==="donut";
+      const gap=sizes.reduce((max,w,i)=>Math.max(max,line&&i?(sizes[i-1]+w)/2:w),0)+14;
+      const pad={top:28,bottom:56,left:Math.max(74,Math.ceil(sizes[0]/2)+12),
+        right:Math.max(24,Math.ceil(sizes.at(-1)/2)+12)};
+      const W=ring?captions.reduce((w,s,i)=>Math.max(w,490+width(s+" — "+fmtDE.format(items[i].value)+" (100 %)")),880):
+        Math.max(880,Math.ceil(pad.left+pad.right+gap*(items.length-(line?1:0))));
+      const H=330;
       const plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
       let svg = "";
 
@@ -1547,7 +1575,7 @@
           const y = pad.top + plotH - h;
           const color = palette[i % palette.length];
           svg += '<rect class="chart-hit" data-tip="' + escapeHtml(it.label) + ': ' + fmtDE.format(it.value) + '" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + h + '" rx="5" fill="' + color + '" opacity="0.92"/>';
-          const shortLbl = it.label.length > 10 ? it.label.slice(0, 9) + "…" : it.label;
+          const shortLbl = captions[i];
           svg += '<text x="' + (x + barW / 2) + '" y="' + (H - 20) + '" text-anchor="middle" fill="var(--ink)" font-size="11.5">' + escapeHtml(shortLbl) + '</text>';
         });
         svg += "</svg>";
@@ -1572,9 +1600,9 @@
         }
         svg += '<polygon points="' + area + '" fill="#613bd6" opacity="0.11"/>';
         svg += '<polyline points="' + poly + '" fill="none" stroke="#613bd6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
-        pts.forEach(p => {
+        pts.forEach((p,i) => {
           svg += '<circle class="chart-hit" data-tip="' + escapeHtml(p.it.label) + ': ' + fmtDE.format(p.it.value) + '" cx="' + p.x + '" cy="' + p.y + '" r="5.5" fill="#fff" stroke="#613bd6" stroke-width="3"/>';
-          const shortLbl = p.it.label.length > 9 ? p.it.label.slice(0, 8) + "…" : p.it.label;
+          const shortLbl = captions[i];
           svg += '<text x="' + p.x + '" y="' + (H - 20) + '" text-anchor="middle" fill="var(--ink)" font-size="11">' + escapeHtml(shortLbl) + '</text>';
         });
         svg += "</svg>";
@@ -1599,7 +1627,7 @@
           if (i < 12) {
             const ly = 36 + i * 23;
             svg += '<rect x="430" y="' + (ly - 10) + '" width="12" height="12" rx="3" fill="' + color + '"/>';
-            svg += '<text x="450" y="' + ly + '" fill="var(--ink)" font-size="12.5">' + escapeHtml(it.label) + ' — ' + fmtDE.format(val) + ' (' + fmtPct.format(frac) + ')</text>';
+            svg += '<text x="450" y="' + ly + '" fill="var(--ink)" font-size="12.5">' + escapeHtml(captions[i]) + ' — ' + fmtDE.format(val) + ' (' + fmtPct.format(frac) + ')</text>';
           }
           angle = nextA;
         });
@@ -1609,7 +1637,17 @@
       }
 
       const host = $("#chartSvgHost");
+      host.style.setProperty("--diagrammbreite",W+"px");
       host.innerHTML = svg;
+      if(items.some((item,i)=>captions[i]!==item.label)||ring&&items.length>12){
+        const list=document.createElement("ol");
+        for(const item of items){
+          const li=document.createElement("li");li.textContent=item.label+" · "+fmtDE.format(item.value);
+          list.append(li);
+        }
+        host.append(list);
+      }
+      chartHint();
       const tip = $("#chartTooltip");
       const stage = $("#chartStage");
       $$(".chart-hit", host).forEach(el => {
