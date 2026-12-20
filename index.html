@@ -1473,6 +1473,7 @@
         else if (e.key === "Tab") { commit(); $("#gridShell").focus(); }
         else if (e.key === "Escape") { editing = false; inlineDraft=null; inp.remove();renderGrid(); $("#gridShell").focus(); }
       };
+      draft.commit=commit;
       inp.onblur = () => commit(0, 0);
     }
 
@@ -2076,12 +2077,29 @@
 
     $("#workbookTitle").oninput = (e) => { workbook.title = e.target.value;workbook.titleEdit=tick(workbook.titleEdit);markDirty(); };
 
-    $("#sheetGrid").onclick = (e) => {
-      const td = e.target.closest("td[data-r]");
-      if (!td||editing) return;
-      selected = { row: parseInt(td.dataset.r,10), col: parseInt(td.dataset.c,10) };
-      // Das DOM-Ziel muss bis zum zweiten Mausklick erhalten bleiben.
-      $("#sheetGrid .selected")?.classList.remove("selected");
+    // Beim Wechsel innerhalb des Rasters erst das echte Klickziel bestimmen.
+    // Ein Fokusverlust vor dem Klick würde die Zielzelle beim Speichern ersetzen.
+    // Touch-Scrollen und abgebrochene Gesten treffen noch keine Auswahl.
+    const grid=$("#sheetGrid");
+    grid.addEventListener("mousedown",e=>{
+      if(e.button===0&&inlineDraft&&e.target.closest("td[data-r]")&&!e.target.closest("input"))
+        e.preventDefault();
+    });
+    grid.onclick = (e) => {
+      const target=e.target.closest("td[data-r]");
+      if(!target||e.target.closest("input"))return;
+      const row=Number(target.dataset.r),col=Number(target.dataset.c),id=activeSheet().id;
+      if(inlineDraft){
+        const draft=inlineDraft;
+        if(draft.id!==id)return;
+        draft.commit();
+        $("#gridShell").focus({preventScroll:true});
+      }
+      if(activeSheet().id!==id)return;
+      const td=grid.rows[row+1]?.cells[col+1];
+      if(!td)return;
+      selected={row,col};
+      grid.querySelector(".selected")?.classList.remove("selected");
       td.classList.add("selected");
       checkDrafts();updateFormulaBar();
     };
