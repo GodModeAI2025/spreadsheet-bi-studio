@@ -63,3 +63,9 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Der Link enthält die Arbeitsmappe. Nach einer Bestätigung wird sie geprüft und gespeichert. Ein Abbruch erhält die vorhandene Arbeitsmappe.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Zellentwürfe an Blatt, Adresse und Bearbeitungsstand binden
+
+Der Zelleditor schützt laufende Eingaben beim Abgleich. Nach Löschung des Blatts bleiben sie in lokalen Konfliktkopien. Konkurrierende Zellwerte lassen sich einzeln übernehmen. Die Diagramme verwenden die aktuelle Textfarbe. Die Formelhilfen erklären SUM, AVG und IF.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.

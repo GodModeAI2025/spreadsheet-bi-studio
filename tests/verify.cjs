@@ -55,7 +55,59 @@ async function main(engine){
   }
   await visitor.context().close();await leader.context().close()
  }
+ if(engine==='chromium')for(const network of ['tabs','rtc']){
+  const host=await page(network),guest=await page(network,network==='tabs'?host.context():undefined)
+  const connect=async()=>{
+   for(const [p,init] of [[host,true],[guest,false]])await p.evaluate(init=>{
+    const pc=window.peer=new RTCPeerConnection({iceServers:[]})
+    const attach=ch=>{window.link=ch;window.packets=[];ch.addEventListener('message',e=>packets.push(e.data));testApi.attach(ch)}
+    if(init)attach(pc.createDataChannel('offline'));else pc.ondatachannel=e=>attach(e.channel)
+    window.negotiate=async desc=>{
+     if(desc)await pc.setRemoteDescription(desc)
+     await pc.setLocalDescription(desc?await pc.createAnswer():await pc.createOffer())
+     if(pc.iceGatheringState!=='complete')await new Promise(r=>pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')r()})
+     return pc.localDescription.toJSON()
+    }
+   },init)
+   const offer=await host.evaluate(()=>negotiate()),answer=await guest.evaluate(d=>negotiate(d),offer)
+   await host.evaluate(d=>peer.setRemoteDescription(d),answer)
+   for(const p of [host,guest])await p.waitForFunction(()=>window.link?.readyState==='open')
+  }
+  const both=[host,guest]
+  if(network==='rtc'){await connect();await guest.waitForFunction(()=>packets.length)}
+  const disconnect=async()=>{
+   if(network==='rtc'){
+    for(const t of both)await t.evaluate(()=>peer.close())
+    await guest.waitForFunction(()=>link.readyState==='closed')
+   }
+  }
+  const cell=(t,r)=>t.click('td[data-r="'+r+'"][data-c="2"]')
+  await cell(host,1);await host.fill('#formulaInput','91444')
+  await cell(guest,2);await guest.fill('#formulaInput','82222');await guest.press('#formulaInput','Enter')
+  await host.waitForFunction(()=>testApi.activeSheet().cells.C3.raw==='82222')
+  assert.equal(await host.inputValue('#formulaInput'),'91444')
+  await host.press('#formulaInput','Enter')
+  await guest.waitForFunction(()=>testApi.activeSheet().cells.C2.raw==='91444')
+  for(const [i,t] of both.entries()){await cell(t,1);await t.fill('#formulaInput',i?'81111':'82222')}
+  if(network==='rtc')await disconnect()
+  await host.press('#formulaInput','Enter');await guest.press('#formulaInput','Enter')
+  if(network==='rtc')await connect()
+  for(const t of both)await t.waitForFunction(()=>document.querySelectorAll('#cellChoices button').length===2)
+  await guest.locator('#cellChoices button').filter({hasText:'81111'}).click()
+  for(const t of both)await t.waitForFunction(()=>!document.querySelector('#cellChoices button')&&testApi.activeSheet().cells.C2.raw==='81111')
+  await cell(guest,1);await guest.press('#gridShell','F2');await guest.fill('.cell-editor','987654')
+  host.removeAllListeners('dialog');host.on('dialog',d=>d.accept())
+  await host.getByText('Blatt löschen',{exact:true}).click()
+  await guest.waitForFunction(()=>testApi.book.sheets.length===1)
+  await guest.keyboard.press('Enter')
+  await disconnect();await guest.waitForTimeout(460);await guest.reload();await guest.waitForTimeout(200)
+  assert.equal(await guest.evaluate(()=>testApi.activeSheet().cells.A1.raw),'Kostenstelle')
+  await guest.click('#syncConflicts')
+  assert.match(await guest.textContent('dialog[open]'),/987654/)
+  await host.context().close();if(network==='rtc')await guest.context().close()
+ }
  const p=await page(),click=s=>p.locator(s).click(),fill=(s,v)=>p.locator(s).fill(v),val=s=>p.inputValue(s),txt=s=>p.locator(s).textContent()
+ assert.match(await p.locator('[data-fn]').allTextContents().then(x=>x.join(' ')),/SUM · Summe.*AVG · Durchschnitt.*IF · Wenn/)
  for(const width of [320,390,768,1280]){
   await p.setViewportSize({width,height:860});await p.emulateMedia({colorScheme:width%3?'dark':'light'})
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Breite '+width)

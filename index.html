@@ -314,6 +314,8 @@
     summary{cursor:pointer;min-height:44px;padding-block:10px}
     @media(pointer:coarse),(max-width:620px){button:not([data-fid]){min-height:44px}}
 
+      .cell-editor{background:var(--surface)}
+    @media print{#cellChoices,.cell-editor{display:none!important}}
   </style>
 </head>
 <body>
@@ -353,9 +355,9 @@
           <span class="fx-label">fx</span>
           <input id="formulaInput" class="fx-input" type="text" placeholder="Wert oder Formel eingeben, z. B. =SUM(C2:C13)" aria-label="Formelleiste">
         </div>
-        <button class="btn sm" data-fn="=SUM()" aria-label="SUM · Summe einfügen" title="Summe einfügen">SUM</button>
-        <button class="btn sm" data-fn="=AVG()" aria-label="AVG · Durchschnitt einfügen" title="Durchschnitt einfügen">AVG</button>
-        <button class="btn sm" data-fn="=IF(,,)" aria-label="IF · Wenn-Bedingung einfügen" title="Wenn-Bedingung einfügen">IF</button>
+        <button class="btn sm" data-fn="=SUM()" aria-label="SUM · Summe einfügen" title="Summe einfügen">SUM · Summe</button>
+        <button class="btn sm" data-fn="=AVG()" aria-label="AVG · Durchschnitt einfügen" title="Durchschnitt einfügen">AVG · Durchschnitt</button>
+        <button class="btn sm" data-fn="=IF(,,)" aria-label="IF · Wenn-Bedingung einfügen" title="Wenn-Bedingung einfügen">IF · Wenn</button>
         <span class="toolbar-sep"></span>
         <button id="fmtBold" class="btn sm fmt-btn" title="Fett">Fett</button>
         <button id="fmtCurrency" class="btn sm fmt-btn" title="Währung (€)">Euro</button>
@@ -366,6 +368,7 @@
         <button id="btnAddCol" class="btn sm">+ Spalte</button>
       </div>
 
+      <div id="cellChoices" role="status" hidden></div>
       <div id="gridShell" class="grid-shell" tabindex="0" aria-label="Tabellenraster">
         <table id="sheetGrid" class="sheet-grid"></table>
       </div>
@@ -719,7 +722,7 @@
       return false
     }
     window.addEventListener("beforeunload",e=>{if(writeFailed){e.preventDefault();e.returnValue=""}});
-    async function saveToStorage(data){
+    async function saveToStorage(data,replace=false){
       const backup=LS_KEY,recovery=backup+":recovery";
       let db,old;
       try{old=localStorage.getItem(recovery)}catch{}
@@ -728,7 +731,14 @@
         await new Promise((resolve,reject)=>{
           const tx=db.transaction(STORE_NAME,"readwrite");
           tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
-          tx.objectStore(STORE_NAME).put({key:"current",data})
+          const store=tx.objectStore(STORE_NAME),get=store.get("current");
+          get.onsuccess=()=>{
+            try{
+              const last=get.result?.data;
+              if(!replace&&last&&data===workbook)mergeWorkbooks(last,data,false);
+              store.put({key:"current",data})
+            }catch(err){tx.abort();reject(err)}
+          }
         });
         try{if(old&&localStorage.getItem(recovery)===old)localStorage.removeItem(recovery)}catch{}
         return writeResult(true)
@@ -1114,7 +1124,79 @@
     /* ===== App State ===== */
     let workbook = createSampleWorkbook();
     let selected = { row: 0, col: 0 };
-    let editing = false;
+    // Ersetze nur Werte, die beim Öffnen der Eingabe bekannt waren.
+    // Zurückgezogene IDs unterdrücken alte Momentaufnahmen auch nach erneutem Beitritt.
+    function alternatives(field){
+      return Array.isArray(field?.values)?field.values.filter(x=>x&&typeof x.id==="string"&&typeof x.value==="string"):[]
+    }
+    function joinField(a,b){
+      const ids=new Set(),live=new Map();
+      for(const field of [a,b]){
+        if(Array.isArray(field?.removed))for(const id of field.removed)if(typeof id==="string")ids.add(id);
+        for(const x of alternatives(field))live.set(x.id,{id:x.id,value:x.value})
+      }
+      for(const id of ids)live.delete(id);
+      return {removed:[...ids].sort(),values:[...live.values()].sort((a,b)=>a.id<b.id?-1:1)}
+    }
+    function changeField(target,key,value,base=target.fields?.[key]){
+      const next={removed:alternatives(base).map(x=>x.id),values:[{id:uid(),value:String(value)}]};
+      (target.fields??={})[key]=joinField(target.fields?.[key],next);
+      return next
+    }
+    function distinct(field){
+      return [...new Set(alternatives(field).map(v=>v.value))]
+    }
+    function offerChoice(host,label,values,select){
+      const row=document.createElement("section"),title=document.createElement("strong");
+      title.textContent=label+" wurde gleichzeitig geändert. Welche Fassung soll gelten?";
+      row.append(title);
+      for(const value of values){
+        const button=document.createElement("button");
+        button.className="btn";button.type="button";button.dataset.choice=label;
+        button.textContent="Übernehmen · "+(value||"(leer)");
+        button.setAttribute("aria-label",label+" · "+button.textContent);
+        button.style.cssText="display:block;max-width:100%;margin-block:5px;height:auto;white-space:pre-wrap;overflow-wrap:anywhere";
+        button.onclick=()=>select(value);row.append(button)
+      }
+      host.append(row)
+    }
+    let editing = false, formulaDraft=null, inlineDraft=null, replacing=false;
+    function draftAt(r=selected.row,c=selected.col){
+      const sh=activeSheet(),addr=addrOf(r,c);
+      return {id:sh.id,name:sh.name,addr,base:sh.fields?.[addr],original:sh.cells[addr]?.raw??""}
+    }
+    function rescue(d,value){
+      if(d.original===value)return;
+      keepConflict("cell",{id:d.id,name:d.name+" · "+d.addr,address:d.addr,value});
+      toast("Eingabe für "+d.name+"!"+d.addr+" in den lokalen Konfliktkopien gesichert.")
+    }
+    function checkDrafts(){
+      const target=draftAt();
+      const changed=d=>d&&(d.id!==target.id||d.addr!==target.addr);
+      if(changed(formulaDraft)){rescue(formulaDraft,$("#formulaInput").value);formulaDraft=null}
+      if(changed(inlineDraft)){
+        const d=inlineDraft;inlineDraft=null;editing=false;d.input.onblur=null;
+        rescue(d,d.input.value);d.input.remove()
+      }
+    }
+    function showChoices(){
+      const host=$("#cellChoices");host.replaceChildren();
+      for(const sh of workbook.sheets)for(const [addr,field] of Object.entries(sh.fields||{})){
+        const values=distinct(field);
+        if(!parseRef(addr)||values.length<2)continue;
+        offerChoice(host,sh.name+"!"+addr,values,v=>{
+          const {row,col}=parseRef(addr);
+          setCellValue(row,col,v,{id:sh.id,addr,base:field},true);
+          $("#gridShell").focus()
+        })
+      }
+      host.hidden=!host.childElementCount
+    }
+    function writeRaw(sh,addr,raw){
+      if(raw===""&&!sh.cells[addr]?.fmt)delete sh.cells[addr];
+      else sh.cells[addr]={...sh.cells[addr],raw}
+    }
+
     let activeView = "grid";
     const undoStack = [];
     const redoStack = [];
@@ -1145,7 +1227,7 @@
       pill.innerHTML = '<span class="dot"></span>Speichere...';
       clearTimeout(saveTimer);
       saveTimer = setTimeout(async () => {
-        if(!await saveToStorage(workbook))return;
+        const reset=replacing;replacing=false;if(!await saveToStorage(workbook,reset))return;
         pill.className = "pill ok";
         pill.innerHTML = '<span class="dot"></span>Lokal gespeichert';
       }, 220);
@@ -1218,6 +1300,8 @@
     }
 
     function renderGrid() {
+      checkDrafts();showChoices();
+      if(inlineDraft)return;
       const sheet = activeSheet();
       const { evalCell } = evaluateSheet(sheet);
       const table = $("#sheetGrid");
@@ -1254,7 +1338,7 @@
       const addr = addrOf(selected.row, selected.col);
       $("#selectedAddr").textContent = addr;
       const cell = sheet.cells[addr];
-      $("#formulaInput").value = cell ? (cell.raw || "") : "";
+      if(!formulaDraft)$("#formulaInput").value = cell ? (cell.raw || "") : "";
       const fmt = (cell && cell.fmt) || {};
       $("#fmtBold").classList.toggle("active", !!fmt.bold);
       $("#fmtCurrency").classList.toggle("active", fmt.type === "currency");
@@ -1263,31 +1347,29 @@
       $$(".fmt-btn").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.classList.contains("active"))));
     }
 
-    function setCellValue(r, c, rawVal) {
-      const sheet = activeSheet();
-      const addr = addrOf(r, c);
-      const prev = sheet.cells[addr] ? sheet.cells[addr].raw : "";
-      if (prev === rawVal) return;
+    function setCellValue(r,c,rawVal,d=draftAt(r,c),resolve=false){
+      const sheet=workbook.sheets.find(sh=>sh.id===d.id),addr=d.addr;
+      if(!sheet){rescue(d,rawVal);return}
+      if(!resolve&&d.original===rawVal){renderGrid();return}
       pushUndo();
       (sheet.edits??={})[addr]=tick(sheet.edits?.[addr]);
-      if (rawVal === "" && (!sheet.cells[addr] || !sheet.cells[addr].fmt)) {
-        delete sheet.cells[addr];
-      } else {
-        sheet.cells[addr] = { ...(sheet.cells[addr] || {}), raw: rawVal };
-      }
-      markDirty();
-      renderGrid();
+      changeField(sheet,addr,rawVal,d.base||{});
+      writeRaw(sheet,addr,alternatives(sheet.fields[addr]).at(-1).value);
+      sheet.updatedAt=Date.now();
+      markDirty();renderGrid()
     }
 
     function startInlineEdit(initialChar) {
       if (editing) return;
       const td = $('#sheetGrid td[data-r="' + selected.row + '"][data-c="' + selected.col + '"]');
       if (!td) return;
+      if(formulaDraft){rescue(formulaDraft,$("#formulaInput").value);formulaDraft=null}
       editing = true;
       const sheet = activeSheet();
       const addr = addrOf(selected.row, selected.col);
       const existing = sheet.cells[addr] ? (sheet.cells[addr].raw || "") : "";
       const inp = document.createElement("input");
+      const draft=inlineDraft={...draftAt(),input:inp};
       inp.className = "cell-editor";
       inp.value = initialChar !== undefined ? initialChar : existing;
       td.appendChild(inp);
@@ -1295,18 +1377,18 @@
       if (initialChar === undefined) inp.select();
 
       const commit = (moveRow = 0, moveCol = 0) => {
-        if (!editing) return;
-        editing = false;
+        if (inlineDraft!==draft) return;
+        editing=false;inlineDraft=null;
         const val = inp.value;
         inp.remove();
-        setCellValue(selected.row, selected.col, val);
+        setCellValue(selected.row, selected.col, val,draft);
         if (moveRow || moveCol) moveSelection(moveRow, moveCol);
       };
       inp.onkeydown = (e) => {
         e.stopPropagation();
         if (e.key === "Enter") { e.preventDefault(); commit(1, 0); $("#gridShell").focus(); }
         else if (e.key === "Tab") { commit(); $("#gridShell").focus(); }
-        else if (e.key === "Escape") { editing = false; inp.remove(); $("#gridShell").focus(); }
+        else if (e.key === "Escape") { editing = false; inlineDraft=null; inp.remove();renderGrid(); $("#gridShell").focus(); }
       };
       inp.onblur = () => commit(0, 0);
     }
@@ -1450,7 +1532,7 @@
           const y = pad.top + plotH - (g / 4) * plotH;
           const v = (g / 4) * maxV;
           svg += '<line x1="' + pad.left + '" y1="' + y + '" x2="' + (W - pad.right) + '" y2="' + y + '" stroke="#e5e3eb" stroke-dasharray="3 3"/>';
-          svg += '<text x="' + (pad.left - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="#666376" font-size="11">' + fmtDE.format(Math.round(v)) + '</text>';
+          svg += '<text x="' + (pad.left - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="var(--ink)" font-size="11">' + fmtDE.format(Math.round(v)) + '</text>';
         }
         items.forEach((it, i) => {
           const h = Math.max(2, (Math.max(0, it.value) / maxV) * plotH);
@@ -1459,7 +1541,7 @@
           const color = palette[i % palette.length];
           svg += '<rect class="chart-hit" data-tip="' + escapeHtml(it.label) + ': ' + fmtDE.format(it.value) + '" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + h + '" rx="5" fill="' + color + '" opacity="0.92"/>';
           const shortLbl = it.label.length > 10 ? it.label.slice(0, 9) + "…" : it.label;
-          svg += '<text x="' + (x + barW / 2) + '" y="' + (H - 20) + '" text-anchor="middle" fill="#221e32" font-size="11.5">' + escapeHtml(shortLbl) + '</text>';
+          svg += '<text x="' + (x + barW / 2) + '" y="' + (H - 20) + '" text-anchor="middle" fill="var(--ink)" font-size="11.5">' + escapeHtml(shortLbl) + '</text>';
         });
         svg += "</svg>";
       } else if (chartType === "line") {
@@ -1479,14 +1561,14 @@
           const y = pad.top + plotH - (g / 4) * plotH;
           const v = minV + (g / 4) * span;
           svg += '<line x1="' + pad.left + '" y1="' + y + '" x2="' + (W - pad.right) + '" y2="' + y + '" stroke="#e5e3eb" stroke-dasharray="3 3"/>';
-          svg += '<text x="' + (pad.left - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="#666376" font-size="11">' + fmtDE.format(Math.round(v)) + '</text>';
+          svg += '<text x="' + (pad.left - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="var(--ink)" font-size="11">' + fmtDE.format(Math.round(v)) + '</text>';
         }
         svg += '<polygon points="' + area + '" fill="#613bd6" opacity="0.11"/>';
         svg += '<polyline points="' + poly + '" fill="none" stroke="#613bd6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
         pts.forEach(p => {
           svg += '<circle class="chart-hit" data-tip="' + escapeHtml(p.it.label) + ': ' + fmtDE.format(p.it.value) + '" cx="' + p.x + '" cy="' + p.y + '" r="5.5" fill="#fff" stroke="#613bd6" stroke-width="3"/>';
           const shortLbl = p.it.label.length > 9 ? p.it.label.slice(0, 8) + "…" : p.it.label;
-          svg += '<text x="' + p.x + '" y="' + (H - 20) + '" text-anchor="middle" fill="#221e32" font-size="11">' + escapeHtml(shortLbl) + '</text>';
+          svg += '<text x="' + p.x + '" y="' + (H - 20) + '" text-anchor="middle" fill="var(--ink)" font-size="11">' + escapeHtml(shortLbl) + '</text>';
         });
         svg += "</svg>";
       } else {
@@ -1510,12 +1592,12 @@
           if (i < 12) {
             const ly = 36 + i * 23;
             svg += '<rect x="430" y="' + (ly - 10) + '" width="12" height="12" rx="3" fill="' + color + '"/>';
-            svg += '<text x="450" y="' + ly + '" fill="#221e32" font-size="12.5">' + escapeHtml(it.label) + ' — ' + fmtDE.format(val) + ' (' + fmtPct.format(frac) + ')</text>';
+            svg += '<text x="450" y="' + ly + '" fill="var(--ink)" font-size="12.5">' + escapeHtml(it.label) + ' — ' + fmtDE.format(val) + ' (' + fmtPct.format(frac) + ')</text>';
           }
           angle = nextA;
         });
-        svg += '<text x="' + cx + '" y="' + (cy - 4) + '" text-anchor="middle" fill="#666376" font-size="12">Gesamt</text>';
-        svg += '<text x="' + cx + '" y="' + (cy + 18) + '" text-anchor="middle" fill="#221e32" font-size="17" font-weight="800">' + fmtDE.format(totalPos) + '</text>';
+        svg += '<text x="' + cx + '" y="' + (cy - 4) + '" text-anchor="middle" fill="var(--ink)" font-size="12">Gesamt</text>';
+        svg += '<text x="' + cx + '" y="' + (cy + 18) + '" text-anchor="middle" fill="var(--ink)" font-size="17" font-weight="800">' + fmtDE.format(totalPos) + '</text>';
         svg += "</svg>";
       }
 
@@ -1612,7 +1694,7 @@
             const old=q?.replaceAll("''","'")||id;
             return old?.toLowerCase()===sheet.name.toLowerCase()?quote:token
           });
-          if(c.raw!==rewritten){c.raw=rewritten;(sh.edits??={})[addr]=[stamp,NODE_ID];sh.updatedAt=stamp}
+          if(c.raw!==rewritten){changeField(sh,addr,rewritten);c.raw=rewritten;(sh.edits??={})[addr]=[stamp,NODE_ID];sh.updatedAt=stamp}
         }
       }
       sheet.name=name;sheet.renamed=[stamp,NODE_ID];markDirty();renderAll()
@@ -1702,7 +1784,7 @@
         if (!msg || msg.sender === NODE_ID) return;
         if (msg.type === "STATE" && msg.workbook) {
           mergeWorkbooks(msg.workbook);
-          if(!editing)renderAll();
+          renderAll();
           toast("Änderung aus anderem Tab synchronisiert.");
         }
       };
@@ -1788,7 +1870,8 @@
       return false;
     }
 
-    function mergeWorkbooks(incoming) {
+    function windowBook(){return workbook}
+    function mergeWorkbooks(incoming,workbook=windowBook(),persist=true) {
       if (!incoming || !Array.isArray(incoming.sheets)||incoming.sheets.some(sh=>!sh||!sh.cells||typeof sh.name!=="string"||!Number.isInteger(sh.rows)||!Number.isInteger(sh.cols)||sh.rows*sh.cols>300000)) return 0;
       const sync=applyRemovals(workbook,incoming,["sheets"]);
       if(!sync.ours.sheets.length&&!sync.theirs.sheets.length){
@@ -1821,6 +1904,13 @@
             if(b)local.edits[addr]=b;
             if(sh.cells[addr])local.cells[addr]=sh.cells[addr];else if(b)delete local.cells[addr]
           }
+          for(const addr of new Set([...Object.keys(local.fields||{}),...Object.keys(sh.fields||{})])){
+            if(!parseRef(addr))continue;
+            const field=joinField(local.fields?.[addr],sh.fields?.[addr]);
+            if(!field.values.length)continue;
+            (local.fields??={})[addr]=field;
+            writeRaw(local,addr,field.values.at(-1).value)
+          }
           local.rows = Math.max(local.rows, sh.rows || 25);
           local.cols = Math.max(local.cols, sh.cols || 10);
           local.updatedAt = Math.max(local.updatedAt || 0, sh.updatedAt || Date.now());
@@ -1828,10 +1918,10 @@
         }
       }
       if(!workbook.sheets.some(s=>s.id===workbook.activeSheetId)){
-        workbook.activeSheetId=workbook.sheets[0].id;selected={row:0,col:0}
+        workbook.activeSheetId=workbook.sheets[0].id;if(workbook===windowBook())selected={row:0,col:0}
       }
       workbook.updatedAt = Date.now();
-      saveToStorage(workbook);
+      if(persist)saveToStorage(workbook);
       return merged;
     }
 
@@ -1860,7 +1950,7 @@
 
     $("#sheetGrid").onclick = (e) => {
       const td = e.target.closest("td[data-r]");
-      if (!td) return;
+      if (!td||editing) return;
       selected = { row: parseInt(td.dataset.r, 10), col: parseInt(td.dataset.c, 10) };
       renderGrid();
     };
@@ -1882,17 +1972,20 @@
       else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); startInlineEdit(e.key); }
     };
 
-    $("#formulaInput").onkeydown = (e) => {
-      if (e.key === "Enter") {
-        setCellValue(selected.row, selected.col, e.target.value);
-        moveSelection(1, 0);
+    $("#formulaInput").oninput=()=>{formulaDraft??=draftAt()};
+    $("#formulaInput").onkeydown=e=>{
+      if(e.key==="Escape"){formulaDraft=null;updateFormulaBar();$("#gridShell").focus()}
+      if(e.key==="Enter"){
+        const draft=formulaDraft||draftAt();formulaDraft=null;
+        setCellValue(selected.row,selected.col,e.target.value,draft);
+        moveSelection(1,0)
       }
     };
 
     $$("[data-fn]").forEach(btn => {
       btn.onclick = () => {
         const inp = $("#formulaInput");
-        inp.value = btn.dataset.fn;
+        formulaDraft??=draftAt();inp.value = btn.dataset.fn;
         inp.focus();
         inp.setSelectionRange(inp.value.length - 1, inp.value.length - 1);
       };
@@ -1924,9 +2017,11 @@
       for(const sh of restored.sheets){
         const prev=workbook.sheets.find(x=>x.id===sh.id);if(!prev)continue;
         if(prev.name!==sh.name)sh.renamed=tick(prev.renamed);
-        sh.edits={...prev.edits};
+        sh.edits={...prev.edits};sh.fields=structuredClone(prev.fields||{});
         for(const addr of new Set([...Object.keys(sh.cells),...Object.keys(prev.cells)])){
-          if(JSON.stringify(sh.cells[addr])!==JSON.stringify(prev.cells[addr]))sh.edits[addr]=tick(prev.edits?.[addr])
+          if(JSON.stringify(sh.cells[addr])!==JSON.stringify(prev.cells[addr])){
+            sh.edits[addr]=tick(prev.edits?.[addr]);changeField(sh,addr,sh.cells[addr]?.raw??"")
+          }
         }
       }
       recordChanges(workbook,restored,["sheets"]);
@@ -2101,7 +2196,7 @@
         if(!Array.isArray(parsed.sheets)||!parsed.sheets.length||parsed.sheets.some(x=>!x?.cells||typeof x.id!=="string"||typeof x.name!=="string"||!Number.isInteger(x.rows)||!Number.isInteger(x.cols)||x.rows<1||x.cols<1||x.rows*x.cols>300000))throw Error("Ungültiges Format");
         if(!confirm("Aktuelle Arbeitsmappe vollständig ersetzen?"))return;
         const previous=workbook;pushUndo();
-        try{workbook=parsed;renderAll()}catch(error){workbook=previous;renderAll();throw error}
+        try{workbook=parsed;renderAll();replacing=true}catch(error){workbook=previous;renderAll();throw error}
         markDirty();
         toast("JSON-Projekt geladen."); $("#dataDialog").close();
       } catch (err) { toast("Import-Fehler: " + err.message); }
@@ -2120,7 +2215,7 @@
     };
     $("#btnResetSample").onclick = () => {
       if(!confirm("Arbeitsmappe durch Beispiel ersetzen?"))return;
-      pushUndo(); workbook = createSampleWorkbook(); markDirty(); renderAll();
+      pushUndo(); replacing=true;workbook = createSampleWorkbook(); markDirty(); renderAll();
       toast("Beispieldaten wiederhergestellt."); $("#dataDialog").close();
     };
 
