@@ -322,6 +322,7 @@
       #chartSvgHost svg{min-width:var(--diagrammbreite,880px)}
     }
     @media print{#chartHint{display:none}}
+  #btnUndo,#btnRedo{min-width:44px;min-height:44px;padding:8px;display:inline-grid;place-items:center}
   </style>
 </head>
 <body>
@@ -345,8 +346,8 @@
     <div class="topbar-actions">
       <span id="saveStatus" class="pill ok"><span class="dot"></span>Lokal gespeichert</span>
       <span id="peerStatus" class="pill hidden"><span class="dot"></span>P2P aktiv</span>
-      <button id="btnUndo" class="btn sm" title="Rückgängig" disabled>↶</button>
-      <button id="btnRedo" class="btn sm" title="Wiederholen" disabled>↷</button>
+      <button id="btnUndo" class="btn sm" title="Rückgängig" disabled aria-label="Rückgängig"><svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5 3 11l6 6M4 11h9a8 8 0 0 1 8 8"/></svg></button>
+      <button id="btnRedo" class="btn sm" title="Wiederholen" disabled aria-label="Wiederholen"><svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l6 6-6 6m5-6h-9a8 8 0 0 0-8 8"/></svg></button>
       <button id="btnCollab" class="btn sm">Zusammenarbeiten</button>
       <button id="btnData" class="btn sm">Import / Export</button>
       <button id="btnPrint" class="btn sm">Drucken / PDF</button>
@@ -372,6 +373,7 @@
         <span class="toolbar-sep"></span>
         <button id="btnAddRow" class="btn sm">+ Zeile</button>
         <button id="btnAddCol" class="btn sm">+ Spalte</button>
+        <span id="sizeHint" role="status"></span>
       </div>
 
       <div id="cellChoices" role="status" hidden></div>
@@ -600,6 +602,39 @@
     }
     function addrOf(row, col) { return colName(col) + (row + 1); }
 
+    // Das Raster bleibt pro Blatt bei höchstens 300.000 Zellen.
+    const MAX_ROWS=3000, MAX_COLS=100;
+    const limits="Pro Blatt sind bis zu "+MAX_ROWS+" Zeilen und "+MAX_COLS+" Spalten ("+colName(MAX_COLS-1)+") möglich.";
+    function checkSize(rows,cols){
+      if(!Number.isInteger(rows)||!Number.isInteger(cols)||rows<1||cols<1||rows>MAX_ROWS||cols>MAX_COLS)
+        throw new RangeError(limits+" Bitte die Daten in kleinere Blätter aufteilen.");
+    }
+    function checkBook(book){
+      if(!Array.isArray(book?.sheets)||!book.sheets.length)throw Error("Keine Arbeitsblätter gefunden.");
+      const ids=new Set();
+      const sizes=book.sheets.map(sh=>{
+        if(!sh?.id||typeof sh.id!=="string"||ids.has(sh.id)||typeof sh.name!=="string"||
+          !sh.cells||typeof sh.cells!=="object"||Array.isArray(sh.cells))throw Error("Ungültiges Arbeitsblatt.");
+        ids.add(sh.id);
+        let {rows,cols}=sh;
+        checkSize(rows,cols);
+        // Ältere Importe speicherten z. B. BA1 mit einer Rasterbreite von nur 52 Spalten.
+        for(const map of [sh.cells,sh.fields,sh.edits]){
+          if(map==null)continue;
+          if(typeof map!=="object"||Array.isArray(map))throw Error("Ungültige Zellliste.");
+          for(const addr of Object.keys(map)){
+            if(!/^[A-Z]+[1-9][0-9]*$/.test(addr))throw Error("Ungültige Zelladresse.");
+            const ref=parseRef(addr);
+            rows=Math.max(rows,ref.row+1);cols=Math.max(cols,ref.col+1);
+          }
+        }
+        checkSize(rows,cols);
+        return {rows,cols}
+      });
+      book.sheets.forEach((sh,i)=>Object.assign(sh,sizes[i]));
+      return book;
+    }
+
     /* ===== Persistence ===== */
     const DB_NAME = "spreadsheet-bi-studio-db";
     const STORE_NAME = "workbooks";
@@ -713,7 +748,7 @@
     return {ours,theirs,count}
   }
 
-    let writeFailed=false;
+    let writeFailed=false,protectedBook=false;
     function writeResult(ok){
       writeFailed=!ok;
       let el=document.getElementById("writeProblem");
@@ -762,6 +797,7 @@
       setInterval(()=>{if(!document.hidden)readFileChanges()},800)
     }
     async function saveToStorage(data,replace=false){
+      if(protectedBook)return false;
       const backup=LS_KEY,recovery=backup+":recovery";
       let db,old;
       try{old=localStorage.getItem(recovery)}catch{}
@@ -774,14 +810,15 @@
           get.onsuccess=()=>{
             try{
               const last=get.result?.data;
-              if(!replace&&last&&data===workbook)mergeWorkbooks(last,data,false);
+              if(!replace&&last&&data===workbook)mergeWorkbooks(checkBook(last),data,false);
               store.put({key:"current",data})
             }catch(err){tx.abort();reject(err)}
           }
         });
         try{if(old&&localStorage.getItem(recovery)===old)localStorage.removeItem(recovery)}catch{}
         announceFile();return writeResult(true)
-      }catch{
+      }catch(err){
+        if(err instanceof RangeError)return writeResult(false);
         try{
           localStorage.setItem(recovery,JSON.stringify(data));
           announceFile();return writeResult(true)
@@ -1339,6 +1376,13 @@
     }
 
     function renderGrid() {
+      const current=activeSheet();
+      selected.row=Math.min(selected.row,current.rows-1);
+      selected.col=Math.min(selected.col,current.cols-1);
+      $("#btnAddRow").disabled=current.rows>=MAX_ROWS;
+      $("#btnAddCol").disabled=current.cols>=MAX_COLS;
+      $("#sizeHint").textContent=[current.rows>=MAX_ROWS?"Zeilenlimit erreicht ("+MAX_ROWS+")":"",
+        current.cols>=MAX_COLS?"Spaltenlimit erreicht ("+MAX_COLS+")":""].filter(Boolean).join(" · ");
       checkDrafts();showChoices();
       if(inlineDraft)return;
       const sheet = activeSheet();
@@ -1776,16 +1820,16 @@
       }
       sheet.name=name;sheet.renamed=[stamp,NODE_ID];markDirty();renderAll()
     }
-    function parseCsvText(text) {
+    function parseCsvText(text,separator) {
       text=text.replace(/^\uFEFF/,"");
       let quoted=false,semis=0,commas=0;
       for(const ch of text){
         if(ch==='"')quoted=!quoted;
         if(quoted)continue;
-        if(ch==="\n"||ch==="\r")break;
+        if((ch==="\n"||ch==="\r")&&(semis||commas))break;
         if(ch===";")semis++;if(ch===",")commas++
       }
-      const delim=semis>=commas?";":",";
+      const delim=separator||(semis>=commas?";":",");
       const rows = [];
       let cur = [], field = "", inQ = false;
       for (let i = 0; i < text.length; i++) {
@@ -1796,20 +1840,24 @@
           else field += ch;
         } else {
           if (ch === '"') inQ = true;
-          else if (ch === delim) { cur.push(field); field = ""; }
-          else if (ch === "\n") { cur.push(field); rows.push(cur); cur = []; field = ""; }
-          else if (ch !== "\r") field += ch;
+          else if (ch === delim) { checkSize(rows.length+1,cur.length+2);cur.push(field); field = ""; }
+          else if (ch === "\n" || ch === "\r") {
+            if(ch==="\r"&&text[i+1]==="\n")i++;
+            checkSize(rows.length+1,cur.length+1);
+            cur.push(field); rows.push(cur); cur = []; field = "";
+          }
+          else field += ch;
         }
       }
-      if(inQ)throw Error("CSV · nicht geschlossenes Textfeld");if (field.length || cur.length) { cur.push(field); rows.push(cur); }
-      return rows.filter(r => r.some(c => c.trim() !== ""));
+      if(inQ)throw Error("CSV · nicht geschlossenes Textfeld");if (field.length || cur.length || text.endsWith('"')) { checkSize(rows.length+1,cur.length+1);cur.push(field); rows.push(cur); }
+      return rows;
     }
 
     function importCsvIntoNewSheet(name, text) {
       let rows;try{rows=parseCsvText(text)}catch(e){toast(e.message);return}
-      if (!rows.length) { toast("CSV enthält keine Daten."); return; }
+      if (!rows.some(row=>row.some(v=>v.trim()))) { toast("CSV enthält keine Daten."); return false; }
       const maxCols=rows.reduce((m,r)=>Math.max(m,r.length),10);
-      if(maxCols*Math.max(rows.length,25)>300000)return toast("CSV zu groß. Bitte in kleinere Blätter aufteilen.");
+      checkSize(rows.length,maxCols);
       pushUndo();
       const cells = {};
       rows.forEach((r, ri) => {
@@ -1819,10 +1867,12 @@
         });
       });
       const id = "sheet-" + uid().slice(0, 6);
-      workbook.sheets.push({ id, name: name.replace(/\.csv$/i, "").slice(0, 28) || "CSV Import", updatedAt: Date.now(), rows: Math.max(25, rows.length + 5), cols: Math.min(52, maxCols + 2), cells });
+      workbook.sheets.push({ id, name: name.replace(/\.csv$/i, "").slice(0, 28) || "CSV Import", updatedAt: Date.now(), rows: Math.min(MAX_ROWS,Math.max(25, rows.length + 5)), cols: Math.min(MAX_COLS, maxCols + 2), cells });
       workbook.activeSheetId = id;
+      selected={row:0,col:0};
       markDirty(); renderAll();
       toast("CSV importiert (" + rows.length + " Zeilen).");
+      return true;
     }
 
     function downloadFile(filename, content, mime) {
@@ -1860,7 +1910,7 @@
         const msg = ev.data;
         if (!msg || msg.sender === NODE_ID) return;
         if (msg.type === "STATE" && msg.workbook) {
-          mergeWorkbooks(msg.workbook);
+          if(!mergeWorkbooks(msg.workbook))return;
           renderAll();
           toast("Änderung aus anderem Tab synchronisiert.");
         }
@@ -1884,7 +1934,7 @@
         try {
           const msg = JSON.parse(e.data);
           if (msg.type === "STATE" && msg.workbook && msg.sender !== NODE_ID) {
-            mergeWorkbooks(msg.workbook);
+            if(!mergeWorkbooks(msg.workbook))return;
             renderAll();
             toast("P2P-Update empfangen.");
           }
@@ -1937,19 +1987,20 @@
           text = new TextDecoder().decode(bytes);
         }
         const parsed = JSON.parse(text);
-        if(!Array.isArray(parsed.sheets)||!parsed.sheets.length||parsed.sheets.some(x=>!x?.cells||typeof x.id!=="string"||typeof x.name!=="string"||!Number.isInteger(x.rows)||!Number.isInteger(x.cols)||x.rows<1||x.cols<1||x.rows*x.cols>300000))throw Error("Ungültiges Format");
+        checkBook(parsed);
         if(!confirm("Geteilte Arbeitsmappe lokal speichern und die aktuelle Mappe ersetzen? Vorher bei Bedarf ein JSON-Backup sichern."))return false;
         if(!await saveToStorage(parsed))return false;
         workbook=parsed;
         history.replaceState(null,"",location.href.split("#")[0]);
         toast("Arbeitsmappe lokal gespeichert.");return true;
-      } catch {}
+      } catch(err){toast("Arbeitsmappe nicht übernommen. "+err.message)}
       return false;
     }
 
     function windowBook(){return workbook}
     function mergeWorkbooks(incoming,workbook=windowBook(),persist=true) {
-      if (!incoming || !Array.isArray(incoming.sheets)||incoming.sheets.some(sh=>!sh||!sh.cells||typeof sh.name!=="string"||!Number.isInteger(sh.rows)||!Number.isInteger(sh.cols)||sh.rows*sh.cols>300000)) return 0;
+      if(protectedBook)return 0;
+      try{checkBook(incoming)}catch(err){toast("Abgleich abgebrochen. "+err.message);return 0}
       const sync=applyRemovals(workbook,incoming,["sheets"]);
       if(!sync.ours.sheets.length&&!sync.theirs.sheets.length){
         toast("Alle Blätter gleichzeitig gelöscht. Bitte beide Arbeitsmappen sichern.");return 0
@@ -2088,8 +2139,13 @@
     $("#fmtPercent").onclick = () => toggleFormat("type", "percent");
     $("#fmtNumber").onclick = () => toggleFormat("type", "number");
 
-    $("#btnAddRow").onclick = () => { pushUndo(); activeSheet().rows = Math.min(200, activeSheet().rows + 5); markDirty(); renderGrid(); };
-    $("#btnAddCol").onclick = () => { pushUndo(); activeSheet().cols = Math.min(52, activeSheet().cols + 2); markDirty(); renderGrid(); };
+    function grow(axis,step,limit){
+      const sh=activeSheet();
+      if(sh[axis]>=limit)return;
+      pushUndo();sh[axis]=Math.min(limit,sh[axis]+step);markDirty();renderGrid()
+    }
+    $("#btnAddRow").onclick=()=>grow("rows",5,MAX_ROWS);
+    $("#btnAddCol").onclick=()=>grow("cols",2,MAX_COLS);
 
     function restoreEdits(raw){
       const restored=JSON.parse(raw);
@@ -2121,14 +2177,42 @@
     };
 
     const shell = $("#gridShell");
+    function pasteCells(e){
+      const text=e.clipboardData?.getData("text/plain");
+      if(!text)return;
+      const multiple=/[\t\r\n]/.test(text);
+      if(e.target.matches("input,textarea")){
+        if(multiple){e.preventDefault();toast("Mehrere Zellen bitte direkt im Raster einfügen. "+limits)}
+        return
+      }
+      e.preventDefault();
+      if(inlineDraft||formulaDraft){toast("Eingabe zuerst mit Eingabetaste übernehmen oder mit Escape abbrechen.");return}
+      let rows,width;
+      try{
+        rows=multiple?parseCsvText(text,"\t"):[[text]];
+        width=rows.reduce((n,r)=>Math.max(n,r.length),0);
+        checkSize(selected.row+rows.length,selected.col+width);
+      }catch(err){toast("Nichts eingefügt. "+err.message);return}
+      const sh=activeSheet();
+      pushUndo();
+      sh.rows=Math.max(sh.rows,selected.row+rows.length);
+      sh.cols=Math.max(sh.cols,selected.col+width);
+      rows.forEach((row,r)=>row.forEach((value,c)=>{
+        const addr=addrOf(selected.row+r,selected.col+c);
+        (sh.edits??={})[addr]=tick(sh.edits?.[addr]);
+        changeField(sh,addr,value);writeRaw(sh,addr,value)
+      }));
+      markDirty();renderGrid();toast("Zellen eingefügt.")
+    }
+    shell.onpaste=pasteCells;
+    $("#formulaInput").onpaste=pasteCells;
     shell.ondragover = (e) => { e.preventDefault(); shell.classList.add("drag-over"); };
     shell.ondragleave = () => shell.classList.remove("drag-over");
     shell.ondrop = async (e) => {
       e.preventDefault(); shell.classList.remove("drag-over");
       const file = e.dataTransfer.files[0];
       if (!file) return;
-      const text = await file.text();
-      importCsvIntoNewSheet(file.name, text);
+      try{importCsvIntoNewSheet(file.name,await file.text())}catch(err){toast("CSV nicht geladen. "+err.message)}
     };
 
     for(const id of ["biSkipTotal","pvSkipTotal"])$("#"+id).onchange=e=>{
@@ -2264,8 +2348,9 @@
 
     $("#fileCsvImport").onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
-      importCsvIntoNewSheet(f.name, await f.text());
-      e.target.value = ""; $("#dataDialog").close();
+      try{if(importCsvIntoNewSheet(f.name,await f.text()))$("#dataDialog").close()}
+      catch(err){toast("CSV nicht geladen. "+err.message)}
+      finally{e.target.value=""}
     };
     $("#btnExportCsv").onclick = exportActiveSheetCsv;
     $("#btnExportJson").onclick = () => downloadFile("tabellen-bi-studio.json", JSON.stringify(workbook, null, 2), "application/json");
@@ -2273,7 +2358,7 @@
       const f = e.target.files[0]; if (!f) return;
       try {
         const parsed = JSON.parse(await f.text());
-        if(!Array.isArray(parsed.sheets)||!parsed.sheets.length||parsed.sheets.some(x=>!x?.cells||typeof x.id!=="string"||typeof x.name!=="string"||!Number.isInteger(x.rows)||!Number.isInteger(x.cols)||x.rows<1||x.cols<1||x.rows*x.cols>300000))throw Error("Ungültiges Format");
+        checkBook(parsed);
         if(!confirm("Aktuelle Arbeitsmappe vollständig ersetzen?"))return;
         const previous=workbook;pushUndo();
         try{workbook=parsed;renderAll();replacing=true}catch(error){workbook=previous;renderAll();throw error}
@@ -2285,7 +2370,7 @@
     $("#fileJsonMerge").onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
       try {
-        const parsed = JSON.parse(await f.text());
+        const parsed = checkBook(JSON.parse(await f.text()));
         pushUndo();
         const n = mergeWorkbooks(parsed);
         renderAll(); toast(n + " Arbeitsblatt/Blätter zusammengeführt.");
@@ -2303,7 +2388,15 @@
       const fromHash = await tryLoadFromHash();
       if (!fromHash) {
         const saved = await loadFromStorage();
-        if (saved && Array.isArray(saved.sheets) && saved.sheets.length) workbook = saved;
+        if(saved)try{workbook=checkBook(saved)}catch(err){
+          protectedBook=true;
+          const note=document.createElement("p"),download=document.createElement("button");
+          note.setAttribute("role","alert");
+          note.textContent="Gespeicherte Arbeitsmappe unverändert erhalten. "+err.message+" Bitte vor der Weiterverarbeitung als JSON sichern.";
+          download.className="btn";download.textContent="Vollständigen Bestand herunterladen";
+          download.onclick=()=>downloadFile("arbeitsmappe-bestand.json",JSON.stringify(saved),"application/json");
+          document.body.replaceChildren(note,download);return
+        }
       }
       renderAll();watchFile();
     })();

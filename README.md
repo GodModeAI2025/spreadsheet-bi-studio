@@ -29,3 +29,7 @@ WebMCP wird abhängig von der Browserunterstützung registriert. Die Offline-Fun
 ## Prüfung und Lizenz
 
 Siehe [lokale Tests](docs/TESTS.md) und [Lizenz](LICENSE).
+
+### Blattgröße und Einfügen
+
+Ein Arbeitsblatt nimmt bis zu 3000 Zeilen und 100 Spalten (A bis CV) auf. Für einzelne Formelbereiche gilt weiterhin die Grenze von 100.000 Zellen. Zum Einfügen eines Zellblocks die erste Zielzelle im Raster auswählen und tabulatorgetrennte Daten einfügen. Passt der Block nicht vollständig, bleibt das Blatt unverändert. Beim Öffnen alter Sicherungen wächst das Raster innerhalb der Grenzen bis zur letzten gespeicherten Adresse. Überschreitet ein lokaler Altbestand die Grenzen, lässt er sich vollständig als JSON sichern, bevor er außerhalb dieser App aufgeteilt wird.
