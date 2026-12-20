@@ -318,6 +318,39 @@ async function main(engine){
    return document.documentElement.scrollWidth<=innerWidth+1&&el.scrollWidth>el.clientWidth&&text.getBoundingClientRect().height>10
   }))
  }
+ await mouse.selectOption('#biChartType','line')
+ const hostChart=mouse.locator('#chartSvgHost')
+ const bounds=()=>hostChart.evaluate(host=>{
+  const svg=host.querySelector('svg'),area=svg.getBoundingClientRect()
+  return Array.from(svg.querySelectorAll('text')).filter(el=>{
+   const box=el.getBoundingClientRect()
+   return box.left<area.left-.5||box.right>area.right+.5
+  }).map(el=>el.textContent)
+ })
+ for(const width of [320,390,1366]){
+  await mouse.setViewportSize({width,height:820})
+  assert.deepEqual(await bounds(),[])
+  if(width<600){
+   assert.ok(await mouse.isVisible('#chartHint'))
+   await hostChart.evaluate(el=>{el.scrollLeft=0;el.focus()})
+   await mouse.keyboard.press('ArrowRight')
+   await mouse.waitForFunction(()=>document.querySelector('#chartSvgHost').scrollLeft>0,null,{timeout:1500})
+   await mouse.keyboard.press('ArrowLeft')
+   await mouse.waitForFunction(()=>document.querySelector('#chartSvgHost').scrollLeft===0,null,{timeout:1500})
+  }
+ }
+ await mouse.click('[data-view=grid]')
+ const longLabels=['Erste Kategorie mit Umlauten ÄÖÜ und langen Wörtern','Dezember und der lange Abschluss des Geschäftsjahres']
+ for(const [i,row] of [1,12].entries()){
+  await mouse.locator('td[data-r="'+row+'"][data-c="0"]').click()
+  await mouse.fill('#formulaInput',longLabels[i]);await mouse.press('#formulaInput','Enter')
+ }
+ await mouse.click('[data-view=bi]')
+ for(const mode of ['bar','line']){
+  await mouse.selectOption('#biChartType',mode)
+  assert.deepEqual(await bounds(),[])
+  for(const label of longLabels)assert.ok((await hostChart.textContent()).includes(label))
+ }
  await mouse.context().close()
  const linkSource=await page()
  await linkSource.fill('#workbookTitle','Linkprobe')

@@ -81,3 +81,7 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Kategorien und Legenden behalten auf kleinen Bildschirmen ihre Größe. Der Diagrammbereich lässt sich per Tastatur oder Wischgeste horizontal verschieben.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Kategorien am Diagrammrand vollständig lesbar machen
+
+Die Beschriftung der Achsen berücksichtigt die Textbreite. Breite Diagramme lassen sich lokal verschieben. Tests prüfen Randwerte, längere Kategorien und die Pfeiltasten nach einem Größenwechsel.
