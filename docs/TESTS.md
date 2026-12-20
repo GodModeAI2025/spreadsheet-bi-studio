@@ -75,3 +75,9 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Einzelklick markiert eine Zelle, Doppelklick oder F2 öffnet die Eingabe. Über die Formelleiste lässt sich eine angetippte Zelle auch direkt bearbeiten. Enter übernimmt, Escape bricht ab.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Beschriftungen der Diagramme auf schmalen Geräten lesbar halten
+
+Kategorien und Legenden behalten auf kleinen Bildschirmen ihre Größe. Der Diagrammbereich lässt sich per Tastatur oder Wischgeste horizontal verschieben.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
