@@ -291,6 +291,26 @@ async function main(engine){
  }
 
  // Testdoubles for both storage backends, scoped to this temporary page.
+ const mouse=await page()
+ const cellAt=row=>mouse.locator('td[data-r="'+row+'"][data-c="2"]')
+ await cellAt(0).click();await cellAt(2).click()
+ assert.equal(await mouse.locator('.cell-editor').count(),0)
+ for(const row of [0,2,9]){
+  const cell=cellAt(row),value=await cell.innerText()
+  await cell.dblclick()
+  assert.equal(await cell.locator('.cell-editor').count(),1)
+  await mouse.fill('.cell-editor','Abbruch')
+  await mouse.keyboard.press('Escape')
+  assert.equal(await cell.innerText(),value)
+ }
+ await cellAt(2).dblclick();await mouse.fill('.cell-editor','78001');await mouse.keyboard.press('Enter')
+ await mouse.waitForTimeout(510);await mouse.reload()
+ await mouse.waitForFunction(()=>testApi.activeSheet().cells.C3.raw==='78001')
+ await cellAt(9).click();await mouse.press('#gridShell','F2');await mouse.keyboard.press('Escape')
+ await mouse.setViewportSize({width:320,height:820})
+ await cellAt(9).click();await mouse.fill('#formulaInput','57201');await mouse.press('#formulaInput','Enter')
+ assert.equal(await mouse.evaluate(()=>testApi.activeSheet().cells.C10.raw),'57201')
+ await mouse.context().close()
  const linkSource=await page()
  await linkSource.fill('#workbookTitle','Linkprobe')
  await linkSource.waitForTimeout(500)

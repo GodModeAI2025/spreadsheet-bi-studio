@@ -353,7 +353,7 @@
         <span id="selectedAddr" class="cell-badge">A1</span>
         <div class="fx-wrap">
           <span class="fx-label">fx</span>
-          <input id="formulaInput" class="fx-input" type="text" placeholder="Wert oder Formel eingeben, z. B. =SUM(C2:C13)" aria-label="Formelleiste">
+          <input id="formulaInput" class="fx-input" type="text" placeholder="Wert oder Formel eingeben, z. B. =SUM(C2:C13)" aria-label="Formelleiste · Zelle bearbeiten und mit Enter übernehmen" enterkeyhint="done">
         </div>
         <button class="btn sm" data-fn="=SUM()" aria-label="SUM · Summe einfügen" title="Summe einfügen">SUM · Summe</button>
         <button class="btn sm" data-fn="=AVG()" aria-label="AVG · Durchschnitt einfügen" title="Durchschnitt einfügen">AVG · Durchschnitt</button>
@@ -1951,8 +1951,11 @@
     $("#sheetGrid").onclick = (e) => {
       const td = e.target.closest("td[data-r]");
       if (!td||editing) return;
-      selected = { row: parseInt(td.dataset.r, 10), col: parseInt(td.dataset.c, 10) };
-      renderGrid();
+      selected = { row: parseInt(td.dataset.r,10), col: parseInt(td.dataset.c,10) };
+      // Das DOM-Ziel muss bis zum zweiten Mausklick erhalten bleiben.
+      $("#sheetGrid .selected")?.classList.remove("selected");
+      td.classList.add("selected");
+      checkDrafts();updateFormulaBar();
     };
     $("#sheetGrid").ondblclick = (e) => {
       const td = e.target.closest("td[data-r]");
