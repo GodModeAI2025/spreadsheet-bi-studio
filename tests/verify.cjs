@@ -38,6 +38,59 @@ const fileAction=async(a,b,token)=>{
   await a.fill('#formulaInput',token);await a.press('#formulaInput','Enter')
   return ['#btnData','#btnExportJson']
 }
+async function cellSwitch(browser,engine,url,width,touch){
+ const context=await browser.newContext({hasTouch:touch,viewport:{width,height:900}})
+ const log={engine,width,touch}
+ try{
+  await context.route(/^https?:/,r=>r.abort())
+  const p=await context.newPage()
+  p.setDefaultTimeout(7500)
+  p.on('dialog',d=>d.accept())
+  await p.goto(url);await p.waitForTimeout(300)
+  const sheet={id:'legacy',name:'Breite Tabelle',rows:25,cols:52,cells:{A1:{raw:'Erste'},B1:{raw:'Zweite'},A2:{raw:'Links'},BA1:{raw:'Feld53'},BA2:{raw:'BA-Ende'}}}
+  await p.click('#btnData')
+  await p.setInputFiles('#fileJsonReplace',{name:'Bestand.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({activeSheetId:'legacy',sheets:[sheet]}))})
+  await p.waitForSelector('#dataDialog',{state:'hidden'})
+  await p.waitForTimeout(400)
+  const read=async()=>[await p.innerText('#selectedAddr'),await p.inputValue('#formulaInput')]
+  const hit=async(row,col,double=false)=>{
+   const cell=p.locator('td[data-r="'+row+'"][data-c="'+col+'"]')
+   await cell.evaluate(t=>t.scrollIntoView({block:'center',inline:'center',behavior:'instant'}))
+   const r=await cell.boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2
+   if(touch){await p.touchscreen.tap(x,y);if(double)await p.touchscreen.tap(x,y)}
+   else if(double)await p.mouse.dblclick(x,y)
+   else await p.mouse.click(x,y)
+   if(double&&!await p.locator('.cell-editor').count()){
+    log.keyboardFallback=true
+    await p.press('#gridShell','F2')
+   }
+   if(double)assert.equal(await cell.locator('.cell-editor').count(),1)
+  }
+  await hit(0,0,true)
+  await hit(0,1)
+  log.neighbor=await read()
+  await hit(1,52,true)
+  await p.fill('.cell-editor','Bearbeitet')
+  await p.locator('#gridShell').evaluate(s=>s.scrollLeft=0)
+  assert.equal(await p.inputValue('.cell-editor'),'Bearbeitet')
+  await hit(1,0);log.far=await read()
+  await p.fill('#formulaInput','Zielwert');await p.press('#formulaInput','Enter')
+  await p.waitForTimeout(600)
+  await p.reload();await p.waitForSelector('td[data-c="52"]')
+  await hit(1,52,true)
+  await p.fill('.cell-editor','Abbruch');await p.keyboard.press('Escape')
+  await p.click('#btnData')
+  const [f]=await Promise.all([p.waitForEvent('download'),p.click('#btnExportJson')])
+  const cells=JSON.parse(fs.readFileSync(await f.path(),'utf8')).sheets[0].cells
+  log.export=[cells.A1.raw,cells.B1.raw,cells.A2.raw,cells.BA2.raw]
+  {
+   assert.deepEqual(log.neighbor,['B1','Zweite'])
+   assert.deepEqual(log.far,['A2','Links'])
+   assert.deepEqual(log.export,['Erste','Zweite','Zielwert','Bearbeitet'])
+  }
+  return log
+ }finally{await context.close()}
+}
 async function main(engine){
  const browser=await pw[engine].launch(engine==='chromium'?{executablePath:process.env.CHROMIUM_PATH}:{})
  async function page(profile='',context){
@@ -144,6 +197,7 @@ async function main(engine){
   assert.equal(await value(3000,1),'Ende')
   await p.context().close()
  }
+ for(const width of [320,390,1360])await cellSwitch(browser,engine,url,width,width<500)
  await twoWindows(browser,url,src,fileAction)
  if(engine==='chromium'){
   const leader=await page('rtc'),visitor=await page('rtc')
