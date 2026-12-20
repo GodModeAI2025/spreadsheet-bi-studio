@@ -12,6 +12,8 @@ Der Link enthält die Arbeitsmappe. Nach einer Bestätigung wird sie geprüft un
 
 Der Zelleditor schützt laufende Eingaben beim Abgleich. Nach Löschung des Blatts bleiben sie in lokalen Konfliktkopien. Konkurrierende Zellwerte lassen sich einzeln übernehmen. Die Diagramme verwenden die aktuelle Textfarbe. Die Formelhilfen erklären SUM, AVG und IF.
 
+Einzelklick markiert eine Zelle, Doppelklick oder F2 öffnet die Eingabe. Über die Formelleiste lässt sich eine angetippte Zelle auch direkt bearbeiten. Enter übernimmt, Escape bricht ab.
+
 ## Lokal öffnen
 
 Die Datei `index.html` herunterladen und direkt in einem aktuellen Browser öffnen. Für den Start wird kein Server benötigt. Die Browserdaten hängen vom Profil und vom Speicherort ab. Dateistart und Website können getrennte Bestände haben. Vor einem Browserwechsel wichtige Daten separat sichern.
